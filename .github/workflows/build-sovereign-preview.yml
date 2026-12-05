@@ -1,0 +1,145 @@
+name: Build Sovereign 3.0 sensor preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-sovereign-preview.yml'
+      - 'sovereign/**'
+
+concurrency:
+  group: sovereign-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: upstream
+    steps:
+      - name: Checkout build scripts
+        uses: actions/checkout@v4
+        with:
+          path: builder
+          persist-credentials: false
+
+      - name: Checkout audited upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: InlitX/GymMane
+          ref: 363ff5e5a56169bdf5335bb75b16c151aa69258f
+          path: upstream
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+
+      - name: Set up Android SDK without obsolete tools package
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+
+      - name: Verify installed Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          flutter doctor -v
+
+      - name: Apply offline baseline and sensor preview
+        run: |
+          python3 ../builder/scripts/harden_gymmane.py . baseline
+          python3 ../builder/sovereign/apply.py .
+
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Configure independent APK signing
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GYMMANE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GYMMANE_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p output
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/gymmane-local.jks
+            password="$KEYSTORE_PASSWORD"
+            keytool -list -keystore android/app/gymmane-local.jks -storepass "$password" -alias gymmane >/dev/null
+            echo 'persistent' > output/signing-mode.txt
+          elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" ]]; then
+            password=$(openssl rand -hex 24)
+            echo "::add-mask::$password"
+            keytool -genkeypair -keystore android/app/gymmane-local.jks -storetype PKCS12 -storepass "$password" -keypass "$password" -alias gymmane -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=GymMane independent test build"
+            echo 'ephemeral-test-only' > output/signing-mode.txt
+            echo "::warning::Temporary signing key. Do not rely on this APK for future in-place updates."
+          else
+            echo 'Both signing secrets must be set together.' >&2
+            exit 1
+          fi
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=gymmane\nstoreFile=gymmane-local.jks\n' "$password" "$password" > android/key.properties
+
+      - name: Build ARM64 release APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Check APK permissions, signature and integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p output
+          "$tools/aapt" dump permissions "$apk" | tee output/permissions.txt
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)([^A-Z_]|$)' output/permissions.txt; then
+            echo 'Network permission detected; refusing to publish APK.' >&2
+            exit 1
+          fi
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
+          cp "$apk" output/GymMane-Sovereign-3-preview-arm64.apk
+          git rev-parse HEAD > output/source-commit.txt
+          printf '%s\n' 'sovereign-3-preview' > output/profile.txt
+          flutter --version > output/flutter-version.txt
+          flutter pub deps --json > output/dependencies.json
+          if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
+            git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
+          fi
+          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt lib/screens/sovereign_heart_screen.dart
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services > output/security.patch
+          "$tools/aapt" dump badging "$apk" > output/badging.txt
+          grep -F "package: name='com.gymmane.sovereign'" output/badging.txt
+          (cd output && sha256sum GymMane-Sovereign-3-preview-arm64.apk > SHA256SUMS.txt)
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f android/key.properties android/app/gymmane-local.jks
+
+      - name: Upload verified APK and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: GymMane-Sovereign-3-preview-arm64
+          path: upstream/output/
+          if-no-files-found: error
+          retention-days: 30
