@@ -126,8 +126,10 @@ jobs:
           if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
             git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           fi
-          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt lib/screens/sovereign_heart_screen.dart
-          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services > output/security.patch
+          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt lib/screens/sovereign_heart_screen.dart lib/services/heart_zones.dart test/heart_zones_test.dart
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services test > output/security.patch
+          git -C ../builder rev-parse HEAD > output/builder-commit.txt
+          grep -F 'android.permission.BLUETOOTH_SCAN' output/permissions.txt
           "$tools/aapt" dump badging "$apk" > output/badging.txt
           grep -F "package: name='com.gymmane.sovereign'" output/badging.txt
           (cd output && sha256sum GymMane-Sovereign-3-preview-arm64.apk > SHA256SUMS.txt)
