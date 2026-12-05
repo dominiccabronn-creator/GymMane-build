@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/file_share.dart';
+import '../services/heart_zones.dart';
 
 class SovereignHeartScreen extends StatefulWidget {
   const SovereignHeartScreen({super.key});
@@ -20,6 +20,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   String? _message;
   final _sleep = TextEditingController(), _resting = TextEditingController();
   int _energy = 3;
+  final _maxHr = TextEditingController();
 
   @override
   void initState() {
@@ -43,6 +44,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _maxHr.dispose();
     _sleep.dispose();
     _resting.dispose();
     unawaited(_channel.invokeMethod<void>('disconnect').catchError((Object _) {}));
@@ -87,7 +89,45 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     try {
       final csv = await _channel.invokeMethod<String>('csv', {'id': id});
       if (csv == null || !mounted) return;
-      await shareFile('sovereign-heart-$id.csv', Uint8List.fromList(utf8.encode(csv)), mime: 'text/csv');
+      await shareFile('sovereign-heart-$id.csv', utf8Bytes(csv), mime: 'text/csv');
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    }
+  }
+
+  int? get _hrMax {
+    final value = int.tryParse(_maxHr.text);
+    return value != null && value >= 100 && value <= 250 ? value : null;
+  }
+
+  Future<void> _zones(dynamic id) async {
+    final maxHr = _hrMax;
+    if (maxHr == null) {
+      setState(() => _message = 'Introdu HRmax personal (100–250 bpm) pentru zone.');
+      return;
+    }
+    try {
+      final csv = await _channel.invokeMethod<String>('csv', {'id': id});
+      if (csv == null || !mounted) return;
+      final totals = HeartZones.durations(HeartZones.parseCsv(csv), maxHr);
+      final total = totals.fold<int>(0, (a, b) => a + b);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Timp în zone cardiace'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('HRmax configurat: $maxHr bpm. Interval observat: ' + (total / 60000).toStringAsFixed(1) + ' min.'),
+            for (var i = 0; i < totals.length; i++)
+              ListTile(
+                dense: true,
+                title: Text(i == 0 ? 'Sub zona 1' : 'Zona $i'),
+                trailing: Text((totals[i] / 60000).toStringAsFixed(1) + ' min'),
+              ),
+            const Text('Pauzele fără semnal de peste 5 secunde nu sunt estimate. Zone descriptive, nu praguri medicale.'),
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Închide'))],
+        ),
+      );
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
     }
@@ -158,9 +198,14 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
             for (final d in devices)
               ListTile(leading: const Icon(Icons.bluetooth), title: Text(_v(d['name'])),
                 subtitle: Text(_v(d['id'])), onTap: _busy ? null : () => _action('connect', {'id': d['id']})),
+          TextField(controller: _maxHr, keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: 'HRmax personal (opțional, bpm)')),
           Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
             const Icon(Icons.favorite, color: Colors.red, size: 30),
             Text(_v(_status['bpm']) + ' bpm', style: Theme.of(context).textTheme.displaySmall),
+            if (_hrMax != null && _status['bpm'] is int)
+              Text('Zona ' + HeartZones.zone(_status['bpm'] as int, _hrMax!).toString()),
             Text('Medie ' + _v(_status['avg']) + ' · Maxim ' + _v(_status['max'])),
             Text(_v(_status['count']) + ' mostre salvate'),
             const SizedBox(height: 10),
@@ -175,6 +220,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
               subtitle: Text('Medie ' + _v(row['avg']) + ' · Max ' + _v(row['max']) + ' bpm · ' +
                 _v(row['count']) + ' mostre' + (row['complete'] == true ? '' : ' · întreruptă')),
               trailing: Wrap(spacing: 0, children: [
+                IconButton(tooltip: 'Zone cardiace', icon: const Icon(Icons.bar_chart), onPressed: () => _zones(row['id'])),
                 IconButton(tooltip: 'Export CSV', icon: const Icon(Icons.share), onPressed: () => _export(row['id'])),
                 IconButton(tooltip: 'Șterge', icon: const Icon(Icons.delete_outline), onPressed: () => _delete('delete', row['id'])),
               ])),
