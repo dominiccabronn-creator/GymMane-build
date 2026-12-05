@@ -38,5 +38,7 @@ class MotionCatalog {
     return Map.unmodifiable(result);
   }
   static bool _valid(String path, String suffix) => path.endsWith(suffix) &&
-      RegExp(r'^assets/sovereign_motion/[A-Za-z0-9_-]+\.[a-z]+$').hasMatch(path);
+      RegExp(r'^assets/sovereign_motion/[A-Za-z0-9_-]+\.(?:mp4|webp).hasMatch(path);
+}
+).hasMatch(path);
 }
