@@ -65,7 +65,7 @@ s = s[:start] + """Future<DateTime?> _pickFastStart(BuildContext context, DateTi
   if (picked == null || !context.mounted) return null;
   final at = DateTime(day.year, day.month, day.day, picked.hour, picked.minute);
   if (!SovereignFastClock.validStart(at, DateTime.now())) {
-    showNotchToast(context, t.fastStartedAt, subtitle: t.fastErrOrder);
+    showNotchToast(context, t.fastStartedAt, subtitle: SovereignFastClock.startRangeHint);
     return null;
   }
   if (fit.fasts.any((r) => at.isBefore(r.end))) {
@@ -138,6 +138,10 @@ extension on _FastingCardState""",
 }
 
 extension on _FastingCardState""")
+replace(fasting, "if (meal != null && now.difference(meal).inMinutes >= 15) ...[",
+        "if (meal != null && now.difference(meal).inMinutes >= 15 && !fit.fasts.any((r) => meal.isBefore(r.end))) ...[")
+replace(fasting, "                  if (saved == null) return;",
+        "                  if (saved == null) {\n                    showNotchToast(context, t.fastErrShort);\n                    return;\n                  }")
 replace(fasting, "t.fastSince(t.clockTime(start)),", "t.fastSince(t.shortDate(start.toLocal()) + ' · ' + t.clockTime(start.toLocal())),")
 # Persist start/end/cancel immediately through existing storage and backup schema.
 p = root / state
