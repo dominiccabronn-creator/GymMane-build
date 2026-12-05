@@ -137,18 +137,17 @@ replace(workout, "count: routineSets(r, slot), planned: hasPlan(r, slot) ? plann
         "count: routineSets(r, slot), planned: hasPlan(r, slot) ? plannedSets(r, slot) : null, nth: nthInSession(e), exact: r.exactPlan);")
 replace(workout, "if (modeOf(l.e.id).isNotEmpty || _drivesReps(l.e.id)) continue;",
         "if (modeOf(l.e.id).isNotEmpty || (!r.exactPlan && _drivesReps(l.e.id))) continue;")
-replace(editor, """        _colors(gc, routine),
-        const SizedBox(height: 22),""",
-        """        _colors(gc, routine),
-        const SizedBox(height: 12),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text(SovereignRoutineCopy.exactPlan),
-          subtitle: const Text(SovereignRoutineCopy.exactHelp),
-          value: routine.exactPlan,
-          onChanged: (v) => fit.setRoutineExactPlan(routine.id, v),
-        ),
-        const SizedBox(height: 22),""")
+replace(editor, """                    _progressRow(sheet, gc, ex),
+                  ],""",
+        """                    _progressRow(sheet, gc, ex),
+                  ],
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(SovereignRoutineCopy.exactPlan),
+                    subtitle: const Text(SovereignRoutineCopy.exactHelp),
+                    value: routine.exactPlan,
+                    onChanged: (v) => fit.setRoutineExactPlan(routine.id, v),
+                  ),""")
 
 for name, target in [
     ("sovereign_routine_copy.dart", "lib/l10n/sovereign_routine_copy.dart"),
