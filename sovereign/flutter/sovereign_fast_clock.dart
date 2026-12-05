@@ -1,5 +1,6 @@
 /// Pure fasting clock: derives elapsed time from persisted instants, not ticks.
 class SovereignFastClock {
+  static const startRangeHint = 'Alege o oră din ultimele 48 h, nu din viitor.';
   static ({Duration elapsed, Duration remaining, Duration over16, Duration overGoal}) at(
       DateTime start, DateTime now, int goalHours) {
     final raw = now.difference(start);
