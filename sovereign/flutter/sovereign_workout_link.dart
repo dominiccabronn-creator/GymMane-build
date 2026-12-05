@@ -20,14 +20,17 @@ class SovereignWorkoutLink {
   }
 
   static Future<void> startFor(WorkoutSession s, {bool startSensor = true}) async {
-    if (!onAndroid || s.manual || s.complete || _starting || linked(s)) return;
+    if (!onAndroid || s.manual || s.complete || _starting) return;
     _starting = true;
     lastError = null;
     try {
       var st = await status();
       if (s.complete) return;
+      if (linked(s) && st['recordingId'] == _recordingId) return;
+      if (_linked != null && !identical(_linked, s)) return;
       if (st['recording'] != true) {
-        if (!startSensor) return;
+        if (!startSensor && st['autoWorkout'] != true) return;
+        if (!startSensor && st['state'] != 'connected') return;
         if (st['state'] != 'connected') {
           throw StateError('Conectează mai întâi senzorul Bluetooth.');
         }
@@ -88,16 +91,24 @@ class SovereignWorkoutLink {
   static Future<Map<dynamic, dynamic>?> finish(WorkoutSession s, {required bool complete}) async {
     if (!onAndroid || !linked(s)) return null;
     final id = _recordingId;
+    final key = _workoutKey;
     await mark(s, 'workout_end', {'complete': complete});
     _linked = null;
     _recordingId = null;
     _workoutKey = null;
     try {
-      return await channel.invokeMapMethod<dynamic, dynamic>('finishWorkout', {'id': id, 'complete': complete});
+      return await channel.invokeMapMethod<dynamic, dynamic>('finishWorkout', {'id': id, 'key': key, 'complete': complete});
     } catch (e) {
       lastError = e.toString();
       return null;
     }
+  }
+
+  static Future<Map<dynamic, dynamic>?> setWindow(WorkoutSession s) async {
+    if (!linked(s)) return null;
+    return await channel.invokeMapMethod<dynamic, dynamic>('setWindow', {
+      'id': _recordingId, 'key': _workoutKey,
+    });
   }
 
   static void applySummary(LoggedSession entry, Map<dynamic, dynamic> summary) {
