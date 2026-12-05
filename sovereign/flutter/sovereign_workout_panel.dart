@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../l10n/sovereign_copy.dart';
 import '../models/live_session.dart';
 import '../models/workout.dart';
 import '../services/heart_coach.dart';
@@ -85,20 +86,20 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> {
   String _advice(CoachAction a, SessionExercise? ex, bool cardio) {
     switch (a) {
       case CoachAction.stop:
-        return 'Oprește efortul. Dacă ai durere toracică, senzație de leșin sau lipsă severă/neobișnuită de aer, solicită ajutor medical urgent (112 dacă simptomele sunt severe).';
+        return SovereignCopy.adviceStop;
       case CoachAction.ease:
-        return 'Redu ritmul sau întrerupe efortul și verifică simptomele și semnalul. Nu crește intensitatea.';
+        return SovereignCopy.adviceEase;
       case CoachAction.rest:
-        return 'Prelungește pauza și verifică respirația, tehnica și recuperarea musculară. Nu crește greutatea acum.';
+        return SovereignCopy.adviceRest;
       case CoachAction.insufficient:
-        return 'Date insuficiente: semnalul Polar sau RPE lipsesc. Urmează planul și nu crește sarcina doar pe baza pulsului.';
+        return SovereignCopy.adviceInsufficient;
       case CoachAction.maintain:
-        return cardio ? 'Menține ritmul planificat dacă te simți bine. Compară durata și distanța la același efort.' :
-            'Menține încărcarea planificată; nu forța repetări suplimentare.';
+        return cardio ? SovereignCopy.adviceCardioMaintain :
+            SovereignCopy.adviceStrengthMaintain;
       case CoachAction.considerReps:
-        return 'Dacă tehnica rămâne bună și intervalul planificat permite, poți încerca o repetare în plus la aceeași greutate. Nu crește și greutatea simultan.';
+        return SovereignCopy.adviceReps;
       case CoachAction.reviewProgression:
-        return 'Mai multe sesiuni comparabile au avut efort moderat. După încheiere, reevaluează progresia planului GymMane. Confirmă tu modificarea; nu se schimbă automat sarcina.';
+        return SovereignCopy.adviceReview;
     }
   }
 
@@ -144,35 +145,35 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> {
           Row(children: [
             Icon(Icons.favorite, color: active ? Colors.red : Theme.of(context).colorScheme.outline),
             const SizedBox(width: 8),
-            Expanded(child: Text(active ? 'Polar · înregistrare activă' : 'Polar · monitorizare antrenament',
+            Expanded(child: Text(active ? SovereignCopy.recordingActive : SovereignCopy.workoutMonitor,
                 style: const TextStyle(fontWeight: FontWeight.bold))),
             Text(bpm == null ? '— bpm' : '$bpm bpm'),
           ]),
           if (!active)
-            TextButton(onPressed: _busy ? null : _start, child: const Text('Conectează / pornește înregistrarea')),
+            TextButton(onPressed: _busy ? null : _start, child: const Text(SovereignCopy.connectStart)),
           if (active) ...[
-            Text(ex == null ? 'Sesiune activă' : ex.name + (cardio ? ' · cardio' : ' · forță / exercițiu')),
+            Text(ex == null ? SovereignCopy.activeSession : ex.name + (cardio ? SovereignCopy.cardioLabel : SovereignCopy.strengthLabel)),
             if (latest != null)
-              Text('Ultimul set: ' + latest.weakReps.toString() + ' rep. · ' + latest.weight.toString() + ' kg · RPE ' + (rpe?.toString() ?? '—')),
+              Text(SovereignCopy.lastSet + latest.weakReps.toString() + ' rep. · ' + latest.weight.toString() + ' kg · RPE ' + (rpe?.toString() ?? '—')),
             if (_window != null && (_window!['count'] as num? ?? 0) > 0)
-              Text('Puls observat în cele 20 s înainte de ultimul marcaj: ' +
+              Text(SovereignCopy.observedWindow +
                 ((_window!['avg'] as num?)?.round().toString() ?? '—') + ' mediu / ' +
                 (_window!['max']?.toString() ?? '—') + ' max bpm (' +
                 _window!['count'].toString() + ' mostre). ' + (_window!['exercise']?.toString() ?? '')),
-            if (bpm == null) const Text('Semnal absent sau vechi. Verifică senzorul.'),
+            if (bpm == null) const Text(SovereignCopy.missingSignal),
           ],
           if (_error != null) Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           if (active || serious) ...[
             const Divider(),
             Text(_advice(action, ex, cardio), style: TextStyle(
                 color: warn ? Theme.of(context).colorScheme.error : null)),
-            const Text('Sugestii orientative, nu evaluare medicală. Pulsul nu măsoară direct oboseala musculară.'),
+            const Text(SovereignCopy.coachHelp),
             TextButton(
               onPressed: () {
                 setState(() => _symptoms = true);
                 unawaited(SovereignWorkoutLink.mark(s, 'symptoms'));
               },
-              child: const Text('Am simptome neobișnuite'),
+              child: const Text(SovereignCopy.symptoms),
             ),
           ],
         ]),
