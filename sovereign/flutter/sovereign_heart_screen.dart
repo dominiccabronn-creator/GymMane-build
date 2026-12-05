@@ -21,6 +21,8 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   final _sleep = TextEditingController(), _resting = TextEditingController();
   int _energy = 3;
   final _maxHr = TextEditingController();
+  final _ceiling = TextEditingController();
+  bool _settingsLoaded = false;
 
   @override
   void initState() {
@@ -42,6 +44,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _maxHr.dispose();
+    _ceiling.dispose();
     _sleep.dispose();
     _resting.dispose();
     super.dispose();
@@ -57,6 +60,11 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
       final checkins = all ? await _channel.invokeListMethod<dynamic>('checkins') ?? [] : _checkins;
       if (mounted) setState(() {
         _status = status; _history = history; _checkins = checkins;
+        if (!_settingsLoaded) {
+          _maxHr.text = status['hrMax']?.toString() ?? '';
+          _ceiling.text = status['ceiling']?.toString() ?? '';
+          _settingsLoaded = true;
+        }
       });
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
@@ -205,9 +213,29 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
             for (final d in devices)
               ListTile(leading: const Icon(Icons.bluetooth), title: Text(_v(d['name'])),
                 subtitle: Text(_v(d['id'])), onTap: _busy ? null : () => _action('connect', {'id': d['id']})),
+          SwitchListTile(
+            title: const Text('Pornește pulsul cu antrenamentul'),
+            subtitle: const Text('Opțional: senzorul trebuie să fie deja conectat. Înregistrarea se încheie cu sesiunea.'),
+            value: _status['autoWorkout'] == true,
+            onChanged: _busy ? null : (value) => _action('setAutoWorkout', {'value': value}),
+          ),
+          TextField(controller: _ceiling, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Prag personal de atenționare (bpm, opțional)')),
+          TextButton(onPressed: _busy ? null : () {
+            final text = _ceiling.text.trim();
+            final value = text.isEmpty ? 0 : int.tryParse(text);
+            if (value == null || (value != 0 && (value < 80 || value > 250))) {
+              setState(() => _message = 'Introdu 80–250 bpm sau lasă gol pentru dezactivare.');
+            } else {
+              unawaited(_action('setCeiling', {'value': value}));
+            }
+          }, child: const Text('Salvează pragul personal')),
+          const Text('Pragul este ales de tine; nu stabilește o limită medicală de siguranță.'),
           TextField(controller: _maxHr, keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(labelText: 'HRmax personal (opțional, bpm)')),
+          TextButton(onPressed: _busy || _hrMax == null ? null : () => _action('setHrMax', {'value': _hrMax}),
+              child: const Text('Salvează HRmax')),
           Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
             const Icon(Icons.favorite, color: Colors.red, size: 30),
             Text(_v(_status['bpm']) + ' bpm', style: Theme.of(context).textTheme.displaySmall),
