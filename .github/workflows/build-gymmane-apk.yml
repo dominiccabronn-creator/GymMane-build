@@ -43,12 +43,20 @@ jobs:
           channel: stable
           flutter-version: '3.41.9'
 
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android SDK without obsolete tools package
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
 
-      - name: Install Android SDK 36
+      - name: Verify installed Android SDK
         shell: bash
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          flutter doctor -v
 
       - name: Apply security hardening
         run: python3 ../builder/scripts/harden_gymmane.py .
@@ -56,16 +64,36 @@ jobs:
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos
+
       - name: Run Flutter tests
         run: flutter test
 
-      - name: Create independent signing key for this build
+      - name: Configure independent APK signing
         shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GYMMANE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GYMMANE_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
-          password=$(openssl rand -hex 24)
-          echo "::add-mask::$password"
-          keytool -genkeypair -keystore android/app/gymmane-local.jks -storetype PKCS12 -storepass "$password" -keypass "$password" -alias gymmane -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=GymMane independent build"
+          umask 077
+          mkdir -p output
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/gymmane-local.jks
+            password="$KEYSTORE_PASSWORD"
+            keytool -list -keystore android/app/gymmane-local.jks -storepass "$password" -alias gymmane >/dev/null
+            echo 'persistent' > output/signing-mode.txt
+          elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" ]]; then
+            password=$(openssl rand -hex 24)
+            echo "::add-mask::$password"
+            keytool -genkeypair -keystore android/app/gymmane-local.jks -storetype PKCS12 -storepass "$password" -keypass "$password" -alias gymmane -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=GymMane independent test build"
+            echo 'ephemeral-test-only' > output/signing-mode.txt
+            echo "::warning::Temporary signing key. Do not rely on this APK for future in-place updates."
+          else
+            echo 'Both signing secrets must be set together.' >&2
+            exit 1
+          fi
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=gymmane\nstoreFile=gymmane-local.jks\n' "$password" "$password" > android/key.properties
 
       - name: Build ARM64 release APK
@@ -89,6 +117,10 @@ jobs:
           git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           git diff -- android/app/src/main lib/services > output/security.patch
           (cd output && sha256sum GymMane-offline-arm64.apk > SHA256SUMS.txt)
+
+      - name: Remove temporary signing material
+        if: always()
+        run: rm -f android/key.properties android/app/gymmane-local.jks
 
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
