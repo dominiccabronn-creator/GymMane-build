@@ -1,0 +1,321 @@
+package com.gymmane.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.*
+import android.bluetooth.le.*
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.ParcelUuid
+import android.os.SystemClock
+import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
+
+/** Foreground-only standard Bluetooth Heart Rate Service, no network SDK. */
+@SuppressLint("MissingPermission")
+class SovereignHeartBridge(private val activity: Activity, channel: MethodChannel) {
+    private val main = Handler(Looper.getMainLooper())
+    private val adapter get() = (activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+    private val hrService = uuid("180d")
+    private val hrMeasurement = uuid("2a37")
+    private val cccd = uuid("2902")
+    private val devices = linkedMapOf<String, BluetoothDevice>()
+    private val names = linkedMapOf<String, String>()
+    private var scanner: BluetoothLeScanner? = null
+    private var scanning = false
+    private var gatt: BluetoothGatt? = null
+    private var state = "idle"
+    private var error = ""
+    private var bpm: Int? = null
+    private var lastSample = 0L
+    private var recording: Long? = null
+    private var startElapsed = 0L
+    private var count = 0
+    private var sum = 0L
+    private var peak = 0
+    private val db = HeartDb(activity.applicationContext)
+    private var closed = false
+
+    init {
+        channel.setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "status" -> result.success(status())
+                    "permission" -> {
+                        if (Build.VERSION.SDK_INT >= 31 && !allowed()) activity.requestPermissions(
+                            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), 5387)
+                        result.success(allowed())
+                    }
+                    "scan" -> { scan(); result.success(null) }
+                    "connect" -> { connect(call.argument<String>("id") ?: ""); result.success(null) }
+                    "disconnect" -> { disconnect(); result.success(null) }
+                    "start" -> { start(); result.success(null) }
+                    "stop" -> { finish(); result.success(null) }
+                    "history" -> result.success(history())
+                    "delete" -> {
+                        val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
+                        check(id != recording)
+                        db.writableDatabase.delete("sessions", "id=?", arrayOf(id.toString()))
+                        result.success(null)
+                    }
+                    "csv" -> {
+                        val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
+                        result.success(csv(id))
+                    }
+                    "checkin" -> {
+                        val sleep = call.argument<Number>("sleep")?.toDouble() ?: error("Missing sleep")
+                        val energy = call.argument<Number>("energy")?.toInt() ?: error("Missing energy")
+                        val resting = call.argument<Number>("resting")?.toInt()
+                        require(sleep in 0.0..24.0 && energy in 1..5 && (resting == null || resting in 20..250))
+                        db.writableDatabase.insertOrThrow("checkins", null, ContentValues().apply {
+                            put("at", System.currentTimeMillis()); put("sleep", sleep); put("energy", energy)
+                            if (resting != null) put("resting", resting)
+                        })
+                        result.success(null)
+                    }
+                    "checkins" -> result.success(checkins())
+                    "deleteCheckin" -> {
+                        val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
+                        db.writableDatabase.delete("checkins", "id=?", arrayOf(id.toString()))
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("SENSOR_OPERATION", e.message ?: "Sensor operation failed", null)
+            }
+        }
+        // A killed process leaves an explicitly incomplete but recoverable session.
+        db.writableDatabase.execSQL("UPDATE sessions SET ended = COALESCE((SELECT MAX(at) FROM samples WHERE sid=sessions.id),started), complete=0 WHERE ended IS NULL")
+    }
+
+    private fun uuid(short: String) = UUID.fromString("0000$short-0000-1000-8000-00805f9b34fb")
+    private fun allowed(): Boolean = Build.VERSION.SDK_INT >= 31 &&
+        activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+        activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+    private fun status(): Map<String, Any?> = mapOf(
+        "supported" to (Build.VERSION.SDK_INT >= 31 && adapter != null),
+        "permission" to allowed(), "enabled" to (allowed() && adapter?.isEnabled == true),
+        "state" to state, "error" to error,
+        "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
+        "recording" to (recording != null), "count" to count,
+        "avg" to if (count > 0) sum.toDouble() / count else null, "max" to peak,
+        "devices" to names.map { mapOf("id" to it.key, "name" to it.value) }
+    )
+
+    private val callback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            main.post {
+                if (!scanning || closed) return@post
+                val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
+                val isHr = result.scanRecord?.serviceUuids?.contains(ParcelUuid(hrService)) == true
+                if (!isHr && name?.contains("Polar", ignoreCase = true) != true) return@post
+                val id = result.device.address
+                if (devices.size >= 100 && !devices.containsKey(id)) return@post
+                devices[id] = result.device
+                names[id] = name ?: "BLE heart-rate sensor"
+            }
+        }
+        override fun onScanFailed(errorCode: Int) { main.post { stopScan(); error = "Scan failed ($errorCode)"; state = "idle" } }
+    }
+
+    private val scanTimeout = Runnable { stopScan(); if (state == "scanning") state = "idle" }
+    private val connectTimeout = Runnable { if (state == "connecting") { disconnect(); error = "Connection timed out" } }
+
+    private fun scan() {
+        check(allowed()) { "Nearby devices permission required (Android 12+)" }
+        check(adapter?.isEnabled == true) { "Enable Bluetooth first" }
+        disconnect()
+        devices.clear(); names.clear(); error = ""
+        scanner = adapter?.bluetoothLeScanner ?: error("BLE scanner unavailable")
+        scanning = true; state = "scanning"
+        try {
+            scanner?.startScan(callback)
+            main.postDelayed(scanTimeout, 12000)
+        } catch (e: Exception) { stopScan(); state = "idle"; throw e }
+    }
+
+    private fun stopScan() {
+        main.removeCallbacks(scanTimeout)
+        scanning = false
+        runCatching { scanner?.stopScan(callback) }
+        scanner = null
+    }
+
+    private fun connect(id: String) {
+        check(allowed()) { "Nearby devices permission required" }
+        val device = devices[id] ?: error("Scan and select a device first")
+        disconnect()
+        error = ""; state = "connecting"
+        gatt = device.connectGatt(activity, false, listener, BluetoothDevice.TRANSPORT_LE)
+        if (gatt == null) { state = "idle"; error("Connection unavailable") }
+        main.postDelayed(connectTimeout, 20000)
+    }
+
+    private fun disconnect() {
+        stopScan()
+        main.removeCallbacks(connectTimeout)
+        finish(complete = false)
+        val old = gatt; gatt = null
+        runCatching { old?.disconnect() }
+        runCatching { old?.close() }
+        bpm = null; state = "idle"
+    }
+
+    fun pause() { disconnect() }
+    fun close() { closed = true; disconnect(); db.close() }
+
+    private fun fail(g: BluetoothGatt, message: String) {
+        if (gatt !== g) return
+        disconnect(); error = message
+    }
+
+    private val listener = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
+            main.post {
+                if (gatt !== g) return@post
+                if (status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    fail(g, "Sensor disconnected ($status)")
+                } else if (newState == BluetoothProfile.STATE_CONNECTED && !g.discoverServices()) {
+                    fail(g, "Service discovery failed")
+                }
+            }
+        }
+
+        override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            main.post {
+                if (gatt !== g) return@post
+                val ch = g.getService(hrService)?.getCharacteristic(hrMeasurement)
+                val descriptor = ch?.getDescriptor(cccd)
+                if (status != BluetoothGatt.GATT_SUCCESS || ch == null || descriptor == null ||
+                    !g.setCharacteristicNotification(ch, true)) {
+                    fail(g, "Standard heart-rate service unavailable"); return@post
+                }
+                val accepted = if (Build.VERSION.SDK_INT >= 33) {
+                    g.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                    @Suppress("DEPRECATION")
+                    g.writeDescriptor(descriptor)
+                }
+                if (!accepted) fail(g, "Cannot subscribe to heart rate")
+            }
+        }
+
+        override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            main.post {
+                if (gatt !== g || descriptor.uuid != cccd) return@post
+                if (status == BluetoothGatt.GATT_SUCCESS) {
+                    main.removeCallbacks(connectTimeout); state = "connected"
+                } else fail(g, "Heart-rate subscription failed ($status)")
+            }
+        }
+
+        @Deprecated("Legacy Android notification callback")
+        override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            @Suppress("DEPRECATION")
+            val value = characteristic.value?.copyOf() ?: return
+            receive(g, characteristic.uuid, value)
+        }
+
+        override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+            receive(g, characteristic.uuid, value.copyOf())
+        }
+    }
+
+    private fun receive(g: BluetoothGatt, characteristic: UUID, packet: ByteArray) {
+        if (characteristic != hrMeasurement) return
+        val hr = decodeHr(packet) ?: return
+        main.post {
+            if (gatt !== g || closed || state != "connected") return@post
+            bpm = hr; lastSample = SystemClock.elapsedRealtime()
+            val id = recording ?: return@post
+            try {
+                val elapsed = lastSample - startElapsed
+                if (elapsed > 6 * 3600_000L || count >= 100000) { finish(); return@post }
+                db.writableDatabase.insertOrThrow("samples", null, ContentValues().apply {
+                    put("sid", id); put("at", System.currentTimeMillis()); put("elapsed", elapsed); put("bpm", hr)
+                })
+                count++; sum += hr; peak = maxOf(peak, hr)
+            } catch (_: Exception) { error = "Recording storage failed"; finish(complete = false) }
+        }
+    }
+
+    private fun start() {
+        check(state == "connected" && recording == null) { "Connect sensor first" }
+        val now = System.currentTimeMillis()
+        recording = db.writableDatabase.insertOrThrow("sessions", null, ContentValues().apply { put("started", now) })
+        startElapsed = SystemClock.elapsedRealtime(); count = 0; sum = 0; peak = 0
+    }
+
+    private fun finish(complete: Boolean = true) {
+        val id = recording ?: return
+        recording = null
+        runCatching {
+            db.writableDatabase.update("sessions", ContentValues().apply {
+                put("ended", System.currentTimeMillis()); put("complete", if (complete) 1 else 0)
+            }, "id=?", arrayOf(id.toString()))
+        }.onFailure { error = "Could not finalize recording" }
+    }
+
+    private fun history(): List<Map<String, Any?>> {
+        val rows = mutableListOf<Map<String, Any?>>()
+        db.readableDatabase.rawQuery("SELECT s.id,s.started,s.ended,s.complete,COUNT(p.id),AVG(p.bpm),MAX(p.bpm) FROM sessions s LEFT JOIN samples p ON p.sid=s.id WHERE s.ended IS NOT NULL GROUP BY s.id ORDER BY s.started DESC LIMIT 200", null).use { c ->
+            while (c.moveToNext()) rows.add(mapOf("id" to c.getLong(0), "started" to c.getLong(1),
+                "ended" to c.getLong(2), "complete" to (c.getInt(3)==1), "count" to c.getInt(4),
+                "avg" to if (c.isNull(5)) null else c.getDouble(5), "max" to if (c.isNull(6)) null else c.getInt(6)))
+        }
+        return rows
+    }
+
+    private fun csv(id: Long): String {
+        val out = StringBuilder("timestamp_ms,elapsed_ms,bpm\n")
+        db.readableDatabase.rawQuery("SELECT at,elapsed,bpm FROM samples WHERE sid=? ORDER BY id", arrayOf(id.toString())).use { c ->
+            while (c.moveToNext()) out.append(c.getLong(0)).append(',').append(c.getLong(1)).append(',').append(c.getInt(2)).append('\n')
+        }
+        return out.toString()
+    }
+
+    private fun checkins(): List<Map<String, Any?>> {
+        val rows = mutableListOf<Map<String, Any?>>()
+        db.readableDatabase.rawQuery("SELECT id,at,sleep,energy,resting FROM checkins ORDER BY at DESC LIMIT 200", null).use { c ->
+            while (c.moveToNext()) rows.add(mapOf("id" to c.getLong(0), "at" to c.getLong(1), "sleep" to c.getDouble(2),
+                "energy" to c.getInt(3), "resting" to if(c.isNull(4)) null else c.getInt(4)))
+        }
+        return rows
+    }
+
+    companion object {
+        // Bluetooth SIG Heart Rate Measurement flags: bit 0 = 16-bit value;
+        // bits 1/2 = contact detected/supported. Reject truncated/no-contact packets.
+        internal fun decodeHr(packet: ByteArray): Int? {
+            if (packet.size < 2) return null
+            val flags = packet[0].toInt() and 255
+            if (flags and 4 != 0 && flags and 2 == 0) return null
+            val wide = flags and 1 != 0
+            if (wide && packet.size < 3) return null
+            val hr = (packet[1].toInt() and 255) + if (wide) ((packet[2].toInt() and 255) shl 8) else 0
+            return hr.takeIf { it in 20..250 }
+        }
+    }
+
+    private class HeartDb(context: Context) : SQLiteOpenHelper(context, "sovereign-heart.db", null, 1) {
+        override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
+        override fun onCreate(db: SQLiteDatabase) {
+            db.execSQL("CREATE TABLE sessions(id INTEGER PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER, complete INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE samples(id INTEGER PRIMARY KEY, sid INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, at INTEGER NOT NULL, elapsed INTEGER NOT NULL, bpm INTEGER NOT NULL CHECK(bpm BETWEEN 20 AND 250))")
+            db.execSQL("CREATE INDEX samples_sid ON samples(sid)")
+            db.execSQL("CREATE TABLE checkins(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, sleep REAL NOT NULL, energy INTEGER NOT NULL, resting INTEGER)")
+        }
+        override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { error("Unsupported sensor database migration") }
+    }
+}
