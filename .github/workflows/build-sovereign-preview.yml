@@ -1,9 +1,9 @@
-name: Build Sovereign 3.0 custom workout QA
+name: Build Sovereign Motion foundation
 
 on:
   workflow_dispatch:
   push:
-    branches: [feature/custom-workout-qa]
+    branches: [feature/motion-engine]
     paths:
       - '.github/workflows/build-sovereign-preview.yml'
       - 'sovereign/**'
@@ -68,6 +68,7 @@ jobs:
           python3 ../builder/sovereign/apply.py .
           python3 ../builder/sovereign/apply_fasting.py .
           python3 ../builder/sovereign/apply_custom_workout.py .
+          python3 ../builder/sovereign/apply_motion.py .
 
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
@@ -90,7 +91,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart --machine | tee output/custom-routine-tests.jsonl
+          flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart test/motion_catalog_test.dart --machine | tee output/custom-routine-tests.jsonl
 
       - name: Configure independent APK signing
         shell: bash
@@ -134,22 +135,22 @@ jobs:
             exit 1
           fi
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
-          cp "$apk" output/GymMane-Sovereign-3-custom-workout-arm64.apk
+          cp "$apk" output/GymMane-Sovereign-Motion-preview-arm64.apk
           git rev-parse HEAD > output/source-commit.txt
-          printf '%s\n' 'sovereign-3-custom-workout-qa' > output/profile.txt
+          printf '%s\n' 'sovereign-motion-foundation' > output/profile.txt
           flutter --version > output/flutter-version.txt
           flutter pub deps --json > output/dependencies.json
           if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
             git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           fi
-          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart lib/l10n/sovereign_copy.dart test/heart_zones_test.dart test/heart_coach_test.dart lib/services/sovereign_fast_clock.dart test/sovereign_fast_clock_test.dart lib/l10n/sovereign_routine_copy.dart test/sovereign_routine_qa_test.dart
-          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state lib/models lib/l10n test > output/security.patch
+          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart lib/l10n/sovereign_copy.dart test/heart_zones_test.dart test/heart_coach_test.dart lib/services/sovereign_fast_clock.dart test/sovereign_fast_clock_test.dart lib/l10n/sovereign_routine_copy.dart test/sovereign_routine_qa_test.dart lib/services/motion_catalog.dart lib/widgets/sovereign_motion.dart test/motion_catalog_test.dart assets/sovereign_motion/index.json
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state lib/models lib/l10n lib/widgets pubspec.yaml assets/sovereign_motion/index.json test > output/security.patch
           git -C ../builder rev-parse HEAD > output/builder-commit.txt
           grep -F 'android.permission.BLUETOOTH_SCAN' output/permissions.txt
           grep -F 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE' output/permissions.txt
           "$tools/aapt" dump badging "$apk" > output/badging.txt
           grep -F "package: name='com.gymmane.sovereign'" output/badging.txt
-          (cd output && sha256sum GymMane-Sovereign-3-custom-workout-arm64.apk > SHA256SUMS.txt)
+          (cd output && sha256sum GymMane-Sovereign-Motion-preview-arm64.apk > SHA256SUMS.txt)
 
       - name: Remove temporary signing material
         if: always()
@@ -159,7 +160,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Sovereign-custom-workout-QA-logs
+          name: Sovereign-motion-QA-logs
           path: |
             upstream/output/flutter-analysis.txt
             upstream/output/flutter-tests.jsonl
@@ -170,7 +171,7 @@ jobs:
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
         with:
-          name: GymMane-Sovereign-3-custom-workout-arm64
+          name: GymMane-Sovereign-Motion-preview-arm64
           path: upstream/output/
           if-no-files-found: error
           retention-days: 30
