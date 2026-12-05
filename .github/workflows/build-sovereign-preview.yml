@@ -126,8 +126,8 @@ jobs:
           if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
             git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           fi
-          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart test/heart_zones_test.dart test/heart_coach_test.dart
-          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state test > output/security.patch
+          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart lib/l10n/sovereign_copy.dart test/heart_zones_test.dart test/heart_coach_test.dart
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state lib/l10n test > output/security.patch
           git -C ../builder rev-parse HEAD > output/builder-commit.txt
           grep -F 'android.permission.BLUETOOTH_SCAN' output/permissions.txt
           grep -F 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE' output/permissions.txt
