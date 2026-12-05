@@ -5,6 +5,9 @@ import subprocess
 import sys
 
 ROOT = Path(sys.argv[1]).resolve()
+PROFILE = sys.argv[2] if len(sys.argv) > 2 else 'full'
+if PROFILE not in ('baseline', 'full'):
+    raise SystemExit('Unknown hardening profile')
 EXPECTED = "363ff5e5a56169bdf5335bb75b16c151aa69258f"
 actual = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
 if actual != EXPECTED:
@@ -30,6 +33,10 @@ M = "android/app/src/main/AndroidManifest.xml"
 anchor = '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>'
 replace(M, anchor, anchor + '\n    <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>')
 replace(M, 'android:allowBackup="false"', 'android:allowBackup="false"\n        android:usesCleartextTraffic="false"')
+if PROFILE == 'baseline':
+    print('Applied minimal offline baseline; original data and integrations unchanged.')
+    sys.exit(0)
+
 # Do not read arbitrary file:// URIs supplied by an exported activity.
 replace(M, '                <data android:scheme="file"/>\n', '')
 replace(K + "MainActivity.kt",
@@ -290,9 +297,9 @@ replace(S, '''    _prefs ??= await SharedPreferences.getInstance();
 replace(S, '      raw = _prefs?.getString(_key);', '      raw = onAndroid ? _androidRaw : _prefs?.getString(_key);')
 replace(S, '      await _prefs?.setString(_key, text);',
     '''      if (onAndroid) {
-        _androidRaw = text;
         final saved = await _private.invokeMethod<bool>('save', text);
         if (saved != true) throw StateError('Encrypted save failed');
+        _androidRaw = text;
       } else {
         await _prefs?.setString(_key, text);
       }''')
