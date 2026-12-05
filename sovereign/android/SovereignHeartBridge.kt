@@ -26,6 +26,8 @@ class SovereignHeartBridge(private val activity: Activity, channel: MethodChanne
     private val hrService = uuid("180d")
     private val hrMeasurement = uuid("2a37")
     private val cccd = uuid("2902")
+    private val batteryService = uuid("180f")
+    private val batteryLevel = uuid("2a19")
     private val devices = linkedMapOf<String, BluetoothDevice>()
     private val names = linkedMapOf<String, String>()
     private var scanner: BluetoothLeScanner? = null
@@ -34,6 +36,7 @@ class SovereignHeartBridge(private val activity: Activity, channel: MethodChanne
     private var state = "idle"
     private var error = ""
     private var bpm: Int? = null
+    private var battery: Int? = null
     private var lastSample = 0L
     private var recording: Long? = null
     private var startElapsed = 0L
@@ -106,6 +109,7 @@ class SovereignHeartBridge(private val activity: Activity, channel: MethodChanne
         "permission" to allowed(), "enabled" to (allowed() && adapter?.isEnabled == true),
         "state" to state, "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
+        "battery" to battery,
         "recording" to (recording != null), "count" to count,
         "avg" to if (count > 0) sum.toDouble() / count else null, "max" to peak,
         "devices" to names.map { mapOf("id" to it.key, "name" to it.value) }
@@ -167,7 +171,7 @@ class SovereignHeartBridge(private val activity: Activity, channel: MethodChanne
         val old = gatt; gatt = null
         runCatching { old?.disconnect() }
         runCatching { old?.close() }
-        bpm = null; state = "idle"
+        bpm = null; battery = null; state = "idle"
     }
 
     fun pause() { disconnect() }
@@ -216,8 +220,23 @@ class SovereignHeartBridge(private val activity: Activity, channel: MethodChanne
                 if (gatt !== g || descriptor.uuid != cccd) return@post
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     main.removeCallbacks(connectTimeout); state = "connected"
+                    // Battery is optional; do not fail an otherwise working heart-rate link.
+                    g.getService(batteryService)?.getCharacteristic(batteryLevel)?.let { ch ->
+                        runCatching { g.readCharacteristic(ch) }
+                    }
                 } else fail(g, "Heart-rate subscription failed ($status)")
             }
+        }
+
+        @Deprecated("Legacy Android characteristic read")
+        override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            @Suppress("DEPRECATION")
+            val value = characteristic.value?.copyOf() ?: return
+            readBattery(g, characteristic.uuid, value, status)
+        }
+
+        override fun onCharacteristicRead(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            readBattery(g, characteristic.uuid, value.copyOf(), status)
         }
 
         @Deprecated("Legacy Android notification callback")
@@ -230,6 +249,12 @@ class SovereignHeartBridge(private val activity: Activity, channel: MethodChanne
         override fun onCharacteristicChanged(g: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
             receive(g, characteristic.uuid, value.copyOf())
         }
+    }
+
+    private fun readBattery(g: BluetoothGatt, characteristic: UUID, packet: ByteArray, status: Int) {
+        if (characteristic != batteryLevel || status != BluetoothGatt.GATT_SUCCESS || packet.isEmpty()) return
+        val value = packet[0].toInt() and 255
+        main.post { if (gatt === g && value in 0..100) battery = value }
     }
 
     private fun receive(g: BluetoothGatt, characteristic: UUID, packet: ByteArray) {
