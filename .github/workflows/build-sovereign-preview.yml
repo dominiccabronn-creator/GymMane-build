@@ -1,9 +1,9 @@
-name: Build Sovereign 3.0 sensor preview
+name: Build Sovereign 3.0 workout coach preview
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/workout-heart-coach]
     paths:
       - '.github/workflows/build-sovereign-preview.yml'
       - 'sovereign/**'
@@ -118,21 +118,22 @@ jobs:
             exit 1
           fi
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
-          cp "$apk" output/GymMane-Sovereign-3-preview-arm64.apk
+          cp "$apk" output/GymMane-Sovereign-3-workout-coach-arm64.apk
           git rev-parse HEAD > output/source-commit.txt
-          printf '%s\n' 'sovereign-3-preview' > output/profile.txt
+          printf '%s\n' 'sovereign-3-workout-coach-preview' > output/profile.txt
           flutter --version > output/flutter-version.txt
           flutter pub deps --json > output/dependencies.json
           if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
             git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           fi
-          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt lib/screens/sovereign_heart_screen.dart lib/services/heart_zones.dart test/heart_zones_test.dart
-          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services test > output/security.patch
+          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart test/heart_zones_test.dart test/heart_coach_test.dart
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state test > output/security.patch
           git -C ../builder rev-parse HEAD > output/builder-commit.txt
           grep -F 'android.permission.BLUETOOTH_SCAN' output/permissions.txt
+          grep -F 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE' output/permissions.txt
           "$tools/aapt" dump badging "$apk" > output/badging.txt
           grep -F "package: name='com.gymmane.sovereign'" output/badging.txt
-          (cd output && sha256sum GymMane-Sovereign-3-preview-arm64.apk > SHA256SUMS.txt)
+          (cd output && sha256sum GymMane-Sovereign-3-workout-coach-arm64.apk > SHA256SUMS.txt)
 
       - name: Remove temporary signing material
         if: always()
@@ -141,7 +142,7 @@ jobs:
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
         with:
-          name: GymMane-Sovereign-3-preview-arm64
+          name: GymMane-Sovereign-3-workout-coach-arm64
           path: upstream/output/
           if-no-files-found: error
           retention-days: 30
