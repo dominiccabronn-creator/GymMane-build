@@ -46,6 +46,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var sum = 0L
     private var peak = 0
     private val db = HeartDb(context)
+    private val settings = context.getSharedPreferences("sovereign_heart_settings", Context.MODE_PRIVATE)
     private var closed = false
 
     init {
@@ -67,12 +68,25 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     "disconnect" -> { disconnect(); result.success(null) }
                     "start" -> { start(); result.success(null) }
                     "stop" -> { finish(); result.success(null) }
+                    "setHrMax" -> {
+                        val value = call.argument<Number>("value")?.toInt() ?: error("Missing HRmax")
+                        require(value in 100..250)
+                        check(settings.edit().putInt("hrMax", value).commit())
+                        result.success(null)
+                    }
+                    "setCeiling" -> {
+                        val value = call.argument<Number>("value")?.toInt() ?: error("Missing ceiling")
+                        require(value == 0 || value in 80..250)
+                        check(settings.edit().putInt("ceiling", value).commit())
+                        result.success(null)
+                    }
                     "event" -> {
                         val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
                         val id = recording
-                        if (id != null) {
+                        val expected = (args["recordingId"] as? Number)?.toLong()
+                        if (id != null && id == expected) {
                             val kind = args["kind"] as? String ?: error("Missing event kind")
-                            require(kind in setOf("workout_start","workout_end","set_done","set_undo","pause","resume","exercise","set_rpe","symptoms"))
+                            require(kind in setOf("workout_start","workout_end","set_done","set_undo","pause","resume","exercise","set_rpe","symptoms","rest_start","rest_end"))
                             val payload = JSONObject(args).toString()
                             require(payload.length <= 16000)
                             db.writableDatabase.insertOrThrow("events", null, ContentValues().apply {
@@ -81,7 +95,13 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                                 put("kind", kind); put("payload", payload)
                             })
                         }
-                        result.success(id)
+                        result.success(id.takeIf { it == expected })
+                    }
+                    "finishWorkout" -> {
+                        val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
+                        val complete = call.argument<Boolean>("complete") == true
+                        if (recording == id) finish(complete)
+                        result.success(history().firstOrNull { it["id"] == id })
                     }
                     "events" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
@@ -134,6 +154,8 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         "state" to state, "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
         "battery" to battery,
+        "hrMax" to settings.getInt("hrMax", 0).takeIf { it > 0 },
+        "ceiling" to settings.getInt("ceiling", 0).takeIf { it > 0 },
         "recording" to (recording != null), "recordingId" to recording, "count" to count,
         "avg" to if (count > 0) sum.toDouble() / count else null, "max" to peak,
         "devices" to names.map { mapOf("id" to it.key, "name" to it.value) }
