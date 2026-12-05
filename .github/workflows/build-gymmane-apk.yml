@@ -2,6 +2,12 @@ name: Build GymMane APK (offline release)
 
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Baseline preserves original features; full is experimental'
+        type: choice
+        options: [baseline, full]
+        default: baseline
   push:
     branches: [main]
     paths:
@@ -58,8 +64,10 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
           flutter doctor -v
 
-      - name: Apply security hardening
-        run: python3 ../builder/scripts/harden_gymmane.py .
+      - name: Apply selected security profile
+        env:
+          PROFILE: ${{ inputs.profile || 'baseline' }}
+        run: python3 ../builder/scripts/harden_gymmane.py . "$PROFILE"
 
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
@@ -114,7 +122,12 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
           cp "$apk" output/GymMane-offline-arm64.apk
           git rev-parse HEAD > output/source-commit.txt
-          git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
+          printf '%s\n' '${{ inputs.profile || 'baseline' }}' > output/profile.txt
+          flutter --version > output/flutter-version.txt
+          flutter pub deps --json > output/dependencies.json
+          if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
+            git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
+          fi
           git diff -- android/app/src/main lib/services > output/security.patch
           (cd output && sha256sum GymMane-offline-arm64.apk > SHA256SUMS.txt)
 
@@ -125,7 +138,7 @@ jobs:
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
         with:
-          name: GymMane-offline-arm64
+          name: GymMane-offline-arm64-${{ inputs.profile || 'baseline' }}
           path: upstream/output/
           if-no-files-found: error
           retention-days: 30
