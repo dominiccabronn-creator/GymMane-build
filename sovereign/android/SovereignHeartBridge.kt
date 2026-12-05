@@ -68,6 +68,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     "disconnect" -> { disconnect(); result.success(null) }
                     "start" -> { start(); result.success(null) }
                     "stop" -> { finish(); result.success(null) }
+                    "setAutoWorkout" -> {
+                        check(settings.edit().putBoolean("autoWorkout", call.argument<Boolean>("value") == true).commit())
+                        result.success(null)
+                    }
                     "setHrMax" -> {
                         val value = call.argument<Number>("value")?.toInt() ?: error("Missing HRmax")
                         require(value in 100..250)
@@ -93,6 +97,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                                 put("sid", id); put("at", System.currentTimeMillis())
                                 put("elapsed", SystemClock.elapsedRealtime() - startElapsed)
                                 put("kind", kind); put("payload", payload)
+                                put("workout_key", args["workoutKey"] as? String ?: "")
                             })
                         }
                         result.success(id.takeIf { it == expected })
@@ -101,7 +106,11 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
                         val complete = call.argument<Boolean>("complete") == true
                         if (recording == id) finish(complete)
-                        result.success(history().firstOrNull { it["id"] == id })
+                        result.success(workoutSummary(id, call.argument<String>("key") ?: ""))
+                    }
+                    "setWindow" -> {
+                        val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
+                        result.success(setWindow(id, call.argument<String>("key") ?: ""))
                     }
                     "events" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
@@ -154,6 +163,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         "state" to state, "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
         "battery" to battery,
+        "autoWorkout" to settings.getBoolean("autoWorkout", false),
         "hrMax" to settings.getInt("hrMax", 0).takeIf { it > 0 },
         "ceiling" to settings.getInt("ceiling", 0).takeIf { it > 0 },
         "recording" to (recording != null), "recordingId" to recording, "count" to count,
@@ -220,7 +230,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         bpm = null; battery = null; state = "idle"
     }
 
-    fun pause() { if (recording == null) stopScan() }
+    fun pause() { if (recording == null && scanning) { stopScan(); state = "idle" } }
     fun detach() { if (recording == null) disconnect() }
     fun active(): Boolean = recording != null
     fun serviceEnded() { if (recording != null) disconnect() }
@@ -362,6 +372,48 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         return out.toString()
     }
 
+    private fun workoutSummary(id: Long, key: String): Map<String, Any?>? {
+        if (key.isEmpty()) return null
+        val args = arrayOf(id.toString(), key)
+        var from = -1L
+        var to: Long? = null
+        db.readableDatabase.rawQuery("SELECT MIN(CASE WHEN kind='workout_start' THEN elapsed END),MAX(CASE WHEN kind='workout_end' THEN elapsed END) FROM events WHERE sid=? AND workout_key=?", args).use { c ->
+            if (c.moveToFirst()) {
+                if (!c.isNull(0)) from = c.getLong(0)
+                if (!c.isNull(1)) to = c.getLong(1)
+            }
+        }
+        if (from < 0) return null
+        db.readableDatabase.rawQuery("SELECT COUNT(*),AVG(bpm),MAX(bpm) FROM samples WHERE sid=? AND elapsed>=? AND elapsed<=?", arrayOf(id.toString(), from.toString(), (to ?: Long.MAX_VALUE).toString())).use { c ->
+            if (c.moveToFirst()) return mapOf("id" to id, "count" to c.getInt(0),
+                "avg" to if (c.isNull(1)) null else c.getDouble(1),
+                "max" to if (c.isNull(2)) null else c.getInt(2), "endMarked" to (to != null))
+        }
+        return null
+    }
+
+    private fun setWindow(id: Long, key: String): Map<String, Any?>? {
+        if (key.isEmpty()) return null
+        var at = -1L
+        var payload: JSONObject? = null
+        db.readableDatabase.rawQuery("SELECT elapsed,kind,payload FROM events WHERE sid=? AND workout_key=? AND kind IN ('set_done','set_undo') ORDER BY id DESC LIMIT 1", arrayOf(id.toString(), key)).use { c ->
+            if (c.moveToFirst() && c.getString(1) == "set_done") {
+                at = c.getLong(0); payload = JSONObject(c.getString(2))
+            }
+        }
+        if (at < 0) return null
+        // Logging completion is not the measured start/end of muscular effort.
+        // Return only observed HR in the twenty seconds before that marker.
+        db.readableDatabase.rawQuery("SELECT COUNT(*),AVG(bpm),MAX(bpm),MIN(elapsed),MAX(elapsed) FROM samples WHERE sid=? AND elapsed>=? AND elapsed<=?", arrayOf(id.toString(), maxOf(0L, at - 20000L).toString(), at.toString())).use { c ->
+            if (c.moveToFirst()) return mapOf(
+                "exercise" to payload?.optString("exerciseName"), "setIndex" to payload?.optInt("setIndex"),
+                "count" to c.getInt(0), "avg" to if (c.isNull(1)) null else c.getDouble(1),
+                "max" to if (c.isNull(2)) null else c.getInt(2),
+                "spanMs" to if(c.isNull(3) || c.isNull(4)) 0 else c.getLong(4)-c.getLong(3))
+        }
+        return null
+    }
+
     private fun events(id: Long): String {
         val out = org.json.JSONArray()
         db.readableDatabase.rawQuery("SELECT at,elapsed,kind,payload FROM events WHERE sid=? ORDER BY id", arrayOf(id.toString())).use { c ->
@@ -408,7 +460,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
             createEvents(db)
         }
         private fun createEvents(db: SQLiteDatabase) {
-            db.execSQL("CREATE TABLE events(id INTEGER PRIMARY KEY, sid INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, at INTEGER NOT NULL, elapsed INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE events(id INTEGER PRIMARY KEY, sid INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, at INTEGER NOT NULL, elapsed INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, workout_key TEXT NOT NULL DEFAULT '')")
             db.execSQL("CREATE INDEX events_sid ON events(sid)")
         }
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
