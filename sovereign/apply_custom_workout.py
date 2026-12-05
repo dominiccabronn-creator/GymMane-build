@@ -83,6 +83,71 @@ replace(editor, """                  if (fit.hasPlan(routine, slot))
                     ),
                   if (fit.hasPlan(routine, slot))
                     GestureDetector(""")
+
+# Opt-in exact routine targets. Existing routines default to historical behavior.
+model = "lib/models/workout.dart"
+replace(model, "      this.archived = false})\n      : sets = sets ?? {},", 
+        "      this.archived = false,\n      this.exactPlan = false})\n      : sets = sets ?? {},")
+replace(model, "  bool archived;\n  final List<String> exerciseIds;", "  bool archived;\n  bool exactPlan;\n  final List<String> exerciseIds;")
+replace(model, "        if (archived) 'a': true,\n        if (plan.isNotEmpty)", 
+        "        if (archived) 'a': true,\n        if (exactPlan) 'sovereignExactPlan': true,\n        if (plan.isNotEmpty)")
+replace(model, "        archived: j['a'] == true,\n      );", 
+        "        archived: j['a'] == true,\n        exactPlan: j['sovereignExactPlan'] == true,\n      );")
+replace(routines, "    made.color = source.color;\n    _persist();", 
+        "    made.color = source.color;\n    made.exactPlan = source.exactPlan;\n    _persist();")
+replace(routines, "  bool hasPlan(Routine r, String exId) =>", 
+        """  void setRoutineExactPlan(String id, bool enabled) {
+    final r = _routine(id);
+    if (r == null || r.exactPlan == enabled) return;
+    r.exactPlan = enabled;
+    persistNow();
+    notifyListeners();
+  }
+
+  bool hasPlan(Routine r, String exId) =>""")
+replace(workout, "List<SessionSet> _fromPlan(String id, List<PlannedSet> planned, [int nth = 0])",
+        "List<SessionSet> _fromPlan(String id, List<PlannedSet> planned, int nth, {bool exact = false})")
+replace(workout, "    if (_drivesSets(id) && base.length != working) {",
+        "    if (!exact && _drivesSets(id) && base.length != working) {")
+replace(workout, "      final own = !warm && _drivesReps(id);",
+        "      final own = !exact && !warm && _drivesReps(id);")
+replace(workout, "sec: !warm && hold != null ? hold : p.sec ?? b.sec,", 
+        "sec: !warm && hold != null && (!exact || p.sec == null) ? hold : p.sec ?? b.sec,")
+replace(workout, """  List<SessionSet> _openingSets(String id, {int? count, List<PlannedSet>? planned, int nth = 0}) =>
+      _withSides(id, _openingSetsRaw(id, count: count, planned: planned, nth: nth));
+
+  List<SessionSet> _openingSetsRaw(String id, {int? count, List<PlannedSet>? planned, int nth = 0}) {
+    if (planned != null && planned.isNotEmpty) return _fromPlan(id, planned, nth);
+    final sets = _workingOpeners(id, count: count, nth: nth);""",
+        """  List<SessionSet> _openingSets(String id, {int? count, List<PlannedSet>? planned, int nth = 0, bool exact = false}) =>
+      _withSides(id, _openingSetsRaw(id, count: count, planned: planned, nth: nth, exact: exact));
+
+  List<SessionSet> _openingSetsRaw(String id, {int? count, List<PlannedSet>? planned, int nth = 0, bool exact = false}) {
+    if (planned != null && planned.isNotEmpty) return _fromPlan(id, planned, nth, exact: exact);
+    final sets = _workingOpeners(id, count: count, nth: nth, exact: exact);""")
+replace(workout, "List<SessionSet> _workingOpeners(String id, {int? count, int nth = 0})",
+        "List<SessionSet> _workingOpeners(String id, {int? count, int nth = 0, bool exact = false})")
+replace(workout, "if (count == null || count == base.length || _drivesSets(id)) return base;",
+        "if (count == null || count == base.length || (!exact && _drivesSets(id))) return base;")
+replace(workout, "_openingSets(ex.id, count: plan?[key], planned: planned[key], nth: nth),",
+        "_openingSets(ex.id, count: plan?[key], planned: planned[key], nth: nth, exact: routineId != null && (_routine(routineId)?.exactPlan ?? false)),")
+replace(workout, "count: routineSets(r, slot), planned: hasPlan(r, slot) ? plannedSets(r, slot) : null, nth: nthInSession(e));",
+        "count: routineSets(r, slot), planned: hasPlan(r, slot) ? plannedSets(r, slot) : null, nth: nthInSession(e), exact: r.exactPlan);")
+replace(workout, "if (modeOf(l.e.id).isNotEmpty || _drivesReps(l.e.id)) continue;",
+        "if (modeOf(l.e.id).isNotEmpty || (!r.exactPlan && _drivesReps(l.e.id))) continue;")
+replace(editor, """        _colors(gc, routine),
+        const SizedBox(height: 22),""",
+        """        _colors(gc, routine),
+        const SizedBox(height: 12),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text(SovereignRoutineCopy.exactPlan),
+          subtitle: const Text(SovereignRoutineCopy.exactHelp),
+          value: routine.exactPlan,
+          onChanged: (v) => fit.setRoutineExactPlan(routine.id, v),
+        ),
+        const SizedBox(height: 22),""")
+
 for name, target in [
     ("sovereign_routine_copy.dart", "lib/l10n/sovereign_routine_copy.dart"),
     ("sovereign_routine_qa_test.dart", "test/sovereign_routine_qa_test.dart"),
