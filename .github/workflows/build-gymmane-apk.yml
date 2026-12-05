@@ -1,0 +1,90 @@
+name: Build GymMane APK (offline release)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-gymmane-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout audited upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: InlitX/GymMane
+          ref: 363ff5e5a56169bdf5335bb75b16c151aa69258f
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Explicitly remove network permissions from release manifest
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          anchor = '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>'
+          assert s.count(anchor) == 1, 'Expected manifest changed'
+          s = s.replace(anchor, anchor + '\n    <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>')
+          p.write_text(s)
+          PY
+
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Create independent signing key for this build
+        shell: bash
+        run: |
+          set -euo pipefail
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          keytool -genkeypair -keystore android/app/gymmane-local.jks -storetype PKCS12 -storepass "$password" -keypass "$password" -alias gymmane -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=GymMane independent build"
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=gymmane\nstoreFile=gymmane-local.jks\n' "$password" "$password" > android/key.properties
+
+      - name: Build ARM64 release APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Check APK permissions, signature and integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir -p output
+          "$tools/aapt" dump permissions "$apk" | tee output/permissions.txt
+          if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)([^A-Z_]|$)' output/permissions.txt; then
+            echo 'Network permission detected; refusing to publish APK.' >&2
+            exit 1
+          fi
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
+          cp "$apk" output/GymMane-offline-arm64.apk
+          git rev-parse HEAD > output/source-commit.txt
+          git diff -- android/app/src/main/AndroidManifest.xml > output/manifest.patch
+          (cd output && sha256sum GymMane-offline-arm64.apk > SHA256SUMS.txt)
+
+      - name: Upload verified APK and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: GymMane-offline-arm64
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
