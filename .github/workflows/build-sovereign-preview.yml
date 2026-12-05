@@ -87,7 +87,10 @@ jobs:
           flutter test --machine | tee output/flutter-tests.jsonl
 
       - name: Run focused custom routine regression tests
-        run: flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart --machine | tee output/custom-routine-tests.jsonl
 
       - name: Configure independent APK signing
         shell: bash
@@ -140,7 +143,7 @@ jobs:
             git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           fi
           git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart lib/l10n/sovereign_copy.dart test/heart_zones_test.dart test/heart_coach_test.dart lib/services/sovereign_fast_clock.dart test/sovereign_fast_clock_test.dart lib/l10n/sovereign_routine_copy.dart test/sovereign_routine_qa_test.dart
-          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state lib/l10n test > output/security.patch
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state lib/models lib/l10n test > output/security.patch
           git -C ../builder rev-parse HEAD > output/builder-commit.txt
           grep -F 'android.permission.BLUETOOTH_SCAN' output/permissions.txt
           grep -F 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE' output/permissions.txt
@@ -151,6 +154,18 @@ jobs:
       - name: Remove temporary signing material
         if: always()
         run: rm -f android/key.properties android/app/gymmane-local.jks
+
+      - name: Upload QA logs even if validation fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sovereign-custom-workout-QA-logs
+          path: |
+            upstream/output/flutter-analysis.txt
+            upstream/output/flutter-tests.jsonl
+            upstream/output/custom-routine-tests.jsonl
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
