@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymmane/models/workout.dart';
+import 'package:gymmane/models/progression.dart';
 import 'package:gymmane/services/local_store.dart';
 import 'package:gymmane/state/fit_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +45,21 @@ void main() {
     final id = fit.saveSessionAsRoutine('Zero load');
     final copy = fit.routines.firstWhere((r) => r.id == id);
     expect(fit.plannedSets(copy, bench).first.weightKg, 0);
+  });
+  test('exact plan preserves explicit load and reps despite volume progression', () {
+    fit.setProgressRule(bench, const ProgressRule(kind: ProgressKind.volume, low: 8, high: 12, sets: 3, maxSets: 5));
+    fit.setPlannedSets(routine.id, bench, const [
+      PlannedSet(reps: 5, weightKg: 37.5),
+      PlannedSet(reps: 6, weightKg: 42.5),
+    ]);
+    fit.setRoutineExactPlan(routine.id, true);
+    expect(Routine.fromJson(routine.toJson()).exactPlan, true);
+    final copied = fit.duplicateRoutine(routine.id);
+    expect(fit.routines.firstWhere((r) => r.id == copied).exactPlan, true);
+    fit.startRoutine(routine);
+    final sets = fit.session!.exercises.single.sets;
+    expect(sets.map((s) => s.reps), [5, 6]);
+    expect(sets.map((s) => s.weight), [37.5, 42.5]);
   });
   test('finishing twice cannot duplicate history', () {
     fit.startRoutine(routine);
