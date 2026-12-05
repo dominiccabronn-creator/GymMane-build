@@ -46,8 +46,8 @@ main = k + "MainActivity.kt"
 replace(main, 'class MainActivity : FlutterActivity() {',
         'class MainActivity : FlutterActivity() {\n    private var sovereignHeart: SovereignHeartBridge? = null')
 replace(main, '        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))',
-        '        sovereignHeart = SovereignHeartBridge(this, MethodChannel(messenger, "gymmane/sovereign-heart"))\n        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))')
-replace(main, '        WatchLinkBridge.detach()', '        sovereignHeart?.close()\n        sovereignHeart = null\n        WatchLinkBridge.detach()')
+        '        sovereignHeart = SovereignHeartBridge.get(this).also { it.attach(this, MethodChannel(messenger, "gymmane/sovereign-heart")) }\n        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))')
+replace(main, '        WatchLinkBridge.detach()', '        sovereignHeart?.detach()\n        sovereignHeart = null\n        WatchLinkBridge.detach()')
 replace(main, '        NfcBridge.pause(this)', '        sovereignHeart?.pause()\n        NfcBridge.pause(this)')
 replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';")
 replace(settings, "      case 'general':\n        return [",
@@ -62,4 +62,47 @@ replace(settings, "      case 'general':\n        return [",
                 builder: (_) => const SovereignHeartScreen(),
               )),
             )),""")
-print("Installed additive Sovereign sensor preview.")
+# Active recordings belong to a non-exported foreground service, not a Flutter screen.
+replace(manifest, anchor, anchor + '\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>')
+replace(manifest, '        <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>',
+        '        <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>\n        <service android:name=".SovereignHeartService" android:exported="false" android:foregroundServiceType="connectedDevice"/>')
+copy("android/SovereignHeartService.kt", k + "SovereignHeartService.kt")
+copy("flutter/heart_coach.dart", "lib/services/heart_coach.dart")
+copy("flutter/sovereign_workout_link.dart", "lib/services/sovereign_workout_link.dart")
+copy("flutter/sovereign_workout_panel.dart", "lib/screens/sovereign_workout_panel.dart")
+copy("flutter/heart_coach_test.dart", "test/heart_coach_test.dart")
+
+# Hook the actual training state machine. Historical/manual sessions are not recorded.
+fit = "lib/state/fit_state.dart"
+workout = "lib/state/workout_state.dart"
+screen = "lib/screens/session_screen.dart"
+replace(fit, "import '../services/workout_import.dart';",
+        "import '../services/workout_import.dart';\nimport '../services/sovereign_workout_link.dart';")
+replace(workout, "    session = s;\n    route = 'session';\n    persistNow();\n    notifyListeners();\n  }",
+        "    session = s;\n    if (!s.manual) unawaited(SovereignWorkoutLink.startFor(s, startSensor: false));\n    route = 'session';\n    persistNow();\n    notifyListeners();\n  }")
+replace(workout, "    st.done = !st.done;\n    if (st.done) {",
+        "    st.done = !st.done;\n    if (session?.manual == false) {\n      unawaited(SovereignWorkoutLink.setEvent(session!, exIdx, setIdx, st.done ? 'set_done' : 'set_undo'));\n    }\n    if (st.done) {")
+replace(workout, "    sets[setIdx].rpe = rpe;\n    _persist();",
+        "    sets[setIdx].rpe = rpe;\n    if (sets[setIdx].done && !s.manual) unawaited(SovereignWorkoutLink.setEvent(s, exIdx, setIdx, 'set_rpe'));\n    _persist();")
+replace(workout, "      sessionPaused = true;\n    }\n    persistNow();\n    notifyListeners();\n  }\n\n  void toggleSessionLock()",
+        "      sessionPaused = true;\n    }\n    if (s != null && !s.manual) unawaited(SovereignWorkoutLink.mark(s, sessionPaused ? 'pause' : 'resume'));\n    persistNow();\n    notifyListeners();\n  }\n\n  void toggleSessionLock()")
+replace(workout, "    restTotal = seconds;\n    _armRest(seconds);\n    session!.restSwitch = switchSides;",
+        "    restTotal = seconds;\n    _armRest(seconds);\n    unawaited(SovereignWorkoutLink.mark(session!, 'rest_start', {'seconds': seconds, 'exerciseId': exId}));\n    session!.restSwitch = switchSides;")
+replace(workout, "    s.clearRest();\n    restDoneTick++;",
+        "    s.clearRest();\n    unawaited(SovereignWorkoutLink.mark(s, 'rest_end'));\n    restDoneTick++;")
+replace(workout, "  void skipRest() {\n    _restTimer?.cancel();",
+        "  void skipRest() {\n    final s = session;\n    if (s != null) unawaited(SovereignWorkoutLink.mark(s, 'rest_end', {'skipped': true}));\n    _restTimer?.cancel();")
+replace(workout, "    s.summaryDuration = s.manual ? _elapsedBefore : sessionElapsed;\n    s.complete = true;",
+        "    s.summaryDuration = s.manual ? _elapsedBefore : sessionElapsed;\n    final sovereignSummary = SovereignWorkoutLink.finish(s, complete: true);\n    s.complete = true;")
+replace(workout, "      sessions.add(entry);\n      sessions.sort((a, b) => a.date.compareTo(b.date));",
+        "      sessions.add(entry);\n      unawaited(sovereignSummary.then<void>((summary) {\n        if (summary == null || !sessions.contains(entry)) return;\n        SovereignWorkoutLink.applySummary(entry, summary);\n        persistNow();\n        notifyListeners();\n      }));\n      sessions.sort((a, b) => a.date.compareTo(b.date));")
+replace(workout, "  void saveAndExit() {\n    _holdTimer?.cancel();",
+        "  void saveAndExit() {\n    final s = session;\n    if (s != null && !s.complete) unawaited(SovereignWorkoutLink.finish(s, complete: false).then<void>((_) {}));\n    _holdTimer?.cancel();")
+replace(screen, "import '../state/fit_state.dart';",
+        "import '../state/fit_state.dart';\nimport '../services/host.dart';\nimport 'sovereign_workout_panel.dart';")
+replace(screen, "        _progressStrip(context, gc, s, locked),",
+        "        if (onAndroid && !s.manual) SovereignWorkoutPanel(session: s),\n        _progressStrip(context, gc, s, locked),")
+replace(screen, "        _listStats(gc, s),",
+        "        if (onAndroid && !s.manual) SovereignWorkoutPanel(session: s),\n        _listStats(gc, s),")
+print("Installed continuous workout recording and advisory overlay.")
+
