@@ -35,9 +35,6 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_refresh(all: true));
-    if (state == AppLifecycleState.paused) {
-      unawaited(_channel.invokeMethod<void>('disconnect').catchError((Object _) {}));
-    }
   }
 
   @override
@@ -47,7 +44,6 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     _maxHr.dispose();
     _sleep.dispose();
     _resting.dispose();
-    unawaited(_channel.invokeMethod<void>('disconnect').catchError((Object _) {}));
     super.dispose();
   }
 
@@ -90,6 +86,16 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
       final csv = await _channel.invokeMethod<String>('csv', {'id': id});
       if (csv == null || !mounted) return;
       await shareFile('sovereign-heart-$id.csv', utf8Bytes(csv), mime: 'text/csv');
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    }
+  }
+
+  Future<void> _exportEvents(dynamic id) async {
+    try {
+      final json = await _channel.invokeMethod<String>('events', {'id': id});
+      if (json == null || !mounted) return;
+      await shareFile('sovereign-workout-events-$id.json', utf8Bytes(json), mime: 'application/json');
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
     }
@@ -176,7 +182,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
         children: [
           const Text('Polar Verity Sense / Bluetooth LE',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
-          const Text('Date locale. Modul inițial funcționează numai cu acest ecran deschis. '
+          const Text('Date locale. Înregistrarea activă continuă în timpul antrenamentului și cu ecranul stins; oprește-o explicit la final. '
               'Pornește senzorul în modul puls și acordă permisiunea Dispozitive din apropiere.'),
           const SizedBox(height: 12),
           if (_status['supported'] == false)
@@ -214,7 +220,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
               child: Text(recording ? 'Oprește și salvează' : 'Înregistrează sesiune')),
           ]))),
           const Text('Istoric cardiac local', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-          const Text('Sesiuni independente de jurnalul de forță. Exportul CSV este inițiat de tine.'),
+          const Text('Înregistrările pot include marcaje de seturi și exerciții din antrenamentul activ. Exportul este inițiat de tine.'),
           if (_history.isEmpty) const ListTile(title: Text('Nu există încă sesiuni.')),
           for (final row in _history)
             ListTile(title: Text(_date(row['started'])),
@@ -222,6 +228,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                 _v(row['count']) + ' mostre' + (row['complete'] == true ? '' : ' · întreruptă')),
               trailing: Wrap(spacing: 0, children: [
                 IconButton(tooltip: 'Zone cardiace', icon: const Icon(Icons.bar_chart), onPressed: () => _zones(row['id'])),
+                IconButton(tooltip: 'Export marcaje antrenament', icon: const Icon(Icons.timeline), onPressed: () => _exportEvents(row['id'])),
                 IconButton(tooltip: 'Export CSV', icon: const Icon(Icons.share), onPressed: () => _export(row['id'])),
                 IconButton(tooltip: 'Șterge', icon: const Icon(Icons.delete_outline), onPressed: () => _delete('delete', row['id'])),
               ])),
