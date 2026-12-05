@@ -39,6 +39,8 @@ anchor = '    <uses-permission android:name="android.permission.BLUETOOTH_CONNEC
 replace(manifest, anchor, anchor + '\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>')
 copy("android/SovereignHeartBridge.kt", k + "SovereignHeartBridge.kt")
 copy("flutter/sovereign_heart_screen.dart", "lib/screens/sovereign_heart_screen.dart")
+copy("flutter/heart_zones.dart", "lib/services/heart_zones.dart")
+copy("flutter/heart_zones_test.dart", "test/heart_zones_test.dart")
 
 main = k + "MainActivity.kt"
 replace(main, 'class MainActivity : FlutterActivity() {',
