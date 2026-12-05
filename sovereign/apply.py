@@ -40,6 +40,7 @@ replace(manifest, anchor, anchor + '\n    <uses-permission android:name="android
 copy("android/SovereignHeartBridge.kt", k + "SovereignHeartBridge.kt")
 copy("flutter/sovereign_heart_screen.dart", "lib/screens/sovereign_heart_screen.dart")
 copy("flutter/heart_zones.dart", "lib/services/heart_zones.dart")
+copy("flutter/sovereign_copy.dart", "lib/l10n/sovereign_copy.dart")
 copy("flutter/heart_zones_test.dart", "test/heart_zones_test.dart")
 
 main = k + "MainActivity.kt"
@@ -49,15 +50,15 @@ replace(main, '        HealthBridge.attach(this, MethodChannel(messenger, Health
         '        sovereignHeart = SovereignHeartBridge.get(this).also { it.attach(this, MethodChannel(messenger, "gymmane/sovereign-heart")) }\n        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))')
 replace(main, '        WatchLinkBridge.detach()', '        sovereignHeart?.detach()\n        sovereignHeart = null\n        WatchLinkBridge.detach()')
 replace(main, '        NfcBridge.pause(this)', '        sovereignHeart?.pause()\n        NfcBridge.pause(this)')
-replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';")
+replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';\nimport '../l10n/sovereign_copy.dart';")
 replace(settings, "      case 'general':\n        return [",
         """      case 'general':
         return [
           if (onAndroid)
             Card(child: ListTile(
               leading: const Icon(Icons.favorite_outline),
-              title: const Text('Sovereign · Cardio & Longevity'),
-              subtitle: const Text('Polar / BLE · date locale'),
+              title: const Text(SovereignCopy.title),
+              subtitle: const Text(SovereignCopy.localBle),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const SovereignHeartScreen(),
               )),
