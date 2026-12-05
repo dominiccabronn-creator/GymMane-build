@@ -194,6 +194,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
             OutlinedButton(onPressed: _busy ? null : () => _action('disconnect'), child: const Text('Deconectează')),
           ]),
           Text('Stare: ' + _v(_status['state'])),
+          if (connected) Text('Baterie senzor: ' + (_status['battery'] == null ? 'indisponibilă' : _v(_status['battery']) + '%')),
           if (!connected && !recording)
             for (final d in devices)
               ListTile(leading: const Icon(Icons.bluetooth), title: Text(_v(d['name'])),
