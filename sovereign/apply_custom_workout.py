@@ -39,8 +39,10 @@ replace(workout, """  List<({Exercise ex, String slot, int from, int to})> get _
 replace(workout, "        if (kg != null && st.weight > 0) {", "        if (kg != null && st.weight >= 0) {")
 replace(workout, "      } else if (p.weightKg != null && st.weight > 0) {",
         "      } else if (p.weightKg != null && st.weight >= 0) {")
-replace(workout, "          weightKg: st.weight > 0 ? st.weight : null,",
-        "          weightKg: modeOf(ex.id) == 'cardio' || isRepsOnly(ex.id) ? null : st.weight,")
+replace(workout, "          reps: modeOf(ex.id).isEmpty ? st.weakReps : null,\n          weightKg: st.weight > 0 ? st.weight : null,",
+        "          reps: modeOf(ex.id).isEmpty ? st.weakReps : null,\n          weightKg: modeOf(ex.id) == 'cardio' || isRepsOnly(ex.id) ? null : st.weight,")
+replace(workout, "            reps: timed ? null : st.weakReps,\n            weightKg: st.weight > 0 ? st.weight : null,",
+        "            reps: timed ? null : st.weakReps,\n            weightKg: modeOf(exId) == 'cardio' || isRepsOnly(exId) ? null : st.weight,")
 
 # Allow an explicit zero and use long-press to return to automatic weight.
 replace(editor, "edit(i, shown <= 0 ? p.copyWith(autoWeight: true) : p.copyWith(weightKg: fit.fromDisplayWeight(shown)));",
