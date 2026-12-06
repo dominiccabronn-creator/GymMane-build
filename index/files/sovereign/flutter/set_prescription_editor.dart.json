@@ -1,0 +1,42 @@
+{
+  "file": "sovereign/flutter/set_prescription_editor.dart",
+  "symbols": [
+    {
+      "symbol": "editSetPrescription",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "form",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "prescriptionLabel",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "rest",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "rir",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "set_prescription_editor.dart",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": ""
+    },
+    {
+      "symbol": "tempo",
+      "file": "sovereign/flutter/set_prescription_editor.dart",
+      "line": "L11"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

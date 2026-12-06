@@ -1,0 +1,112 @@
+{
+  "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+  "symbols": [
+    {
+      "symbol": "add",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "body",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "cancel",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "date",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "delete",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "deleteConfirm",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "disclaimer",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "empty",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L19"
+    },
+    {
+      "symbol": "functional",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "invalid",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "journal",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "LongevityCopy",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L1"
+    },
+    {
+      "symbol": "metric",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "noBody",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "reference",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "save",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "source",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "sovereign_longevity_copy.dart",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": ""
+    },
+    {
+      "symbol": "title",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "unit",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "value",
+      "file": "sovereign/flutter/sovereign_longevity_copy.dart",
+      "line": "L10"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

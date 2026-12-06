@@ -1,0 +1,62 @@
+{
+  "file": "sovereign/flutter/daily_readiness.dart",
+  "symbols": [
+    {
+      "symbol": "cautious",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "daily_readiness.dart",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": ""
+    },
+    {
+      "symbol": "DailyReadiness",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "day",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "dayKey",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "decode",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L31"
+    },
+    {
+      "symbol": "fromJson",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "stress",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "symptoms",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "toJson",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "valid",
+      "file": "sovereign/flutter/daily_readiness.dart",
+      "line": "L13"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

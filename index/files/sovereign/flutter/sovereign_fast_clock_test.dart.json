@@ -1,0 +1,22 @@
+{
+  "file": "sovereign/flutter/sovereign_fast_clock_test.dart",
+  "symbols": [
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/sovereign_fast_clock_test.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "sovereign_fast_clock_test.dart",
+      "file": "sovereign/flutter/sovereign_fast_clock_test.dart",
+      "line": ""
+    },
+    {
+      "symbol": "start",
+      "file": "sovereign/flutter/sovereign_fast_clock_test.dart",
+      "line": "L5"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

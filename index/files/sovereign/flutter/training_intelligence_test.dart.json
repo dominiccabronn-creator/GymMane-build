@@ -1,0 +1,37 @@
+{
+  "file": "sovereign/flutter/training_intelligence_test.dart",
+  "symbols": [
+    {
+      "symbol": "assess",
+      "file": "sovereign/flutter/training_intelligence_test.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/training_intelligence_test.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "now",
+      "file": "sovereign/flutter/training_intelligence_test.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "routine",
+      "file": "sovereign/flutter/training_intelligence_test.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "session",
+      "file": "sovereign/flutter/training_intelligence_test.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "training_intelligence_test.dart",
+      "file": "sovereign/flutter/training_intelligence_test.dart",
+      "line": ""
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

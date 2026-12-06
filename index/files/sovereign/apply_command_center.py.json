@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_command_center.py",
+  "symbols": [
+    {
+      "symbol": "apply_command_center.py",
+      "file": "sovereign/apply_command_center.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_command_center.py",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

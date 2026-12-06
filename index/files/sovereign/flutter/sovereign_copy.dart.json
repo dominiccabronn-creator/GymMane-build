@@ -1,0 +1,377 @@
+{
+  "file": "sovereign/flutter/sovereign_copy.dart",
+  "symbols": [
+    {
+      "symbol": "activeSession",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L60"
+    },
+    {
+      "symbol": "adviceCardioMaintain",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L72"
+    },
+    {
+      "symbol": "adviceEase",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L69"
+    },
+    {
+      "symbol": "adviceInsufficient",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L71"
+    },
+    {
+      "symbol": "adviceReps",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L74"
+    },
+    {
+      "symbol": "adviceRest",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L70"
+    },
+    {
+      "symbol": "adviceReview",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L75"
+    },
+    {
+      "symbol": "adviceStop",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L68"
+    },
+    {
+      "symbol": "adviceStrengthMaintain",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L73"
+    },
+    {
+      "symbol": "allowBluetooth",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "autoRecord",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L45"
+    },
+    {
+      "symbol": "autoRecordHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L46"
+    },
+    {
+      "symbol": "average",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L24"
+    },
+    {
+      "symbol": "battery",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "batteryUnknown",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L21"
+    },
+    {
+      "symbol": "cancel",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "cardioLabel",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L61"
+    },
+    {
+      "symbol": "ceilingHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L49"
+    },
+    {
+      "symbol": "checkinHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L37"
+    },
+    {
+      "symbol": "close",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "coachHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L66"
+    },
+    {
+      "symbol": "connectStart",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L59"
+    },
+    {
+      "symbol": "dailyCheckin",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L36"
+    },
+    {
+      "symbol": "delete",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "deleteBody",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "deleteTitle",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "disconnect",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "emptyHistory",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L32"
+    },
+    {
+      "symbol": "enableBluetooth",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "energy",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L43"
+    },
+    {
+      "symbol": "exportCsv",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L35"
+    },
+    {
+      "symbol": "exportEvents",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L34"
+    },
+    {
+      "symbol": "history",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L30"
+    },
+    {
+      "symbol": "historyHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L31"
+    },
+    {
+      "symbol": "hrMaxLabel",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L50"
+    },
+    {
+      "symbol": "invalidCeiling",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L52"
+    },
+    {
+      "symbol": "invalidCheckin",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L53"
+    },
+    {
+      "symbol": "invalidHrmax",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L54"
+    },
+    {
+      "symbol": "lastSet",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L63"
+    },
+    {
+      "symbol": "localBle",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "maximum",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L25"
+    },
+    {
+      "symbol": "maxShort",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L26"
+    },
+    {
+      "symbol": "missingSignal",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L65"
+    },
+    {
+      "symbol": "observedWindow",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L64"
+    },
+    {
+      "symbol": "personalCeiling",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L47"
+    },
+    {
+      "symbol": "polarName",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "recordingActive",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L57"
+    },
+    {
+      "symbol": "recordingHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L55"
+    },
+    {
+      "symbol": "requiresAndroid",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "resting",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L44"
+    },
+    {
+      "symbol": "restingOptional",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L39"
+    },
+    {
+      "symbol": "samples",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L27"
+    },
+    {
+      "symbol": "saveCeiling",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L48"
+    },
+    {
+      "symbol": "saveCheckin",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L40"
+    },
+    {
+      "symbol": "saveHrMax",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L51"
+    },
+    {
+      "symbol": "scan",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "sleep",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L42"
+    },
+    {
+      "symbol": "sleepAverage",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L41"
+    },
+    {
+      "symbol": "sleepHours",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L38"
+    },
+    {
+      "symbol": "sovereign_copy.dart",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignCopy",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "startSession",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L28"
+    },
+    {
+      "symbol": "state",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L19"
+    },
+    {
+      "symbol": "stopSession",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L29"
+    },
+    {
+      "symbol": "storageHelp",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L56"
+    },
+    {
+      "symbol": "strengthLabel",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L62"
+    },
+    {
+      "symbol": "symptoms",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L67"
+    },
+    {
+      "symbol": "title",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "underZone",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L23"
+    },
+    {
+      "symbol": "workoutMonitor",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L58"
+    },
+    {
+      "symbol": "zone",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L22"
+    },
+    {
+      "symbol": "zoneDialog",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "zoneGap",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "zones",
+      "file": "sovereign/flutter/sovereign_copy.dart",
+      "line": "L33"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

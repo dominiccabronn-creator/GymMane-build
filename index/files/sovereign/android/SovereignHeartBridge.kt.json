@@ -1,0 +1,167 @@
+{
+  "file": "sovereign/android/SovereignHeartBridge.kt",
+  "symbols": [
+    {
+      "symbol": ".active()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L235"
+    },
+    {
+      "symbol": ".allowed()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L156"
+    },
+    {
+      "symbol": ".attach()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L56"
+    },
+    {
+      "symbol": ".checkins()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L428"
+    },
+    {
+      "symbol": ".connect()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L213"
+    },
+    {
+      "symbol": ".createEvents()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L462"
+    },
+    {
+      "symbol": ".csv()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L367"
+    },
+    {
+      "symbol": ".decodeHr()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L442"
+    },
+    {
+      "symbol": ".detach()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L234"
+    },
+    {
+      "symbol": ".disconnect()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L223"
+    },
+    {
+      "symbol": ".events()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L417"
+    },
+    {
+      "symbol": ".fail()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L238"
+    },
+    {
+      "symbol": ".finish()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L346"
+    },
+    {
+      "symbol": ".get()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L439"
+    },
+    {
+      "symbol": ".history()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L357"
+    },
+    {
+      "symbol": ".onConfigure()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L454"
+    },
+    {
+      "symbol": ".onCreate()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L455"
+    },
+    {
+      "symbol": ".onUpgrade()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L466"
+    },
+    {
+      "symbol": ".pause()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L233"
+    },
+    {
+      "symbol": ".readBattery()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L312"
+    },
+    {
+      "symbol": ".receive()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L318"
+    },
+    {
+      "symbol": ".scan()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L193"
+    },
+    {
+      "symbol": ".serviceEnded()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L236"
+    },
+    {
+      "symbol": ".setWindow()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L395"
+    },
+    {
+      "symbol": ".start()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L336"
+    },
+    {
+      "symbol": ".status()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L160"
+    },
+    {
+      "symbol": ".stopScan()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L206"
+    },
+    {
+      "symbol": ".uuid()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L155"
+    },
+    {
+      "symbol": ".workoutSummary()",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L375"
+    },
+    {
+      "symbol": "HeartDb",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L453"
+    },
+    {
+      "symbol": "SovereignHeartBridge",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L24"
+    },
+    {
+      "symbol": "SovereignHeartBridge.kt",
+      "file": "sovereign/android/SovereignHeartBridge.kt",
+      "line": "L1"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

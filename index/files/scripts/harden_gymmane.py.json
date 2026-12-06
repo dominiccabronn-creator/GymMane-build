@@ -1,0 +1,27 @@
+{
+  "file": "scripts/harden_gymmane.py",
+  "symbols": [
+    {
+      "symbol": "create()",
+      "file": "scripts/harden_gymmane.py",
+      "line": "L23"
+    },
+    {
+      "symbol": "Fail-closed hardening for the exact audited GymMane source revision.",
+      "file": "scripts/harden_gymmane.py",
+      "line": "L2"
+    },
+    {
+      "symbol": "harden_gymmane.py",
+      "file": "scripts/harden_gymmane.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "scripts/harden_gymmane.py",
+      "line": "L16"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

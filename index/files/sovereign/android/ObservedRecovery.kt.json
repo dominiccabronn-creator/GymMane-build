@@ -1,0 +1,34 @@
+{
+  "file": "sovereign/android/ObservedRecovery.kt",
+  "symbols": [
+    {
+      "symbol": "HrPoint",
+      "file": "sovereign/android/ObservedRecovery.kt",
+      "line": "L3"
+    },
+    {
+      "symbol": "ObservedRecovery",
+      "file": "sovereign/android/ObservedRecovery.kt",
+      "line": "L4"
+    },
+    {
+      "symbol": "observedRecovery()",
+      "file": "sovereign/android/ObservedRecovery.kt",
+      "line": "L9"
+    },
+    {
+      "symbol": "ObservedRecovery.kt",
+      "file": "sovereign/android/ObservedRecovery.kt",
+      "line": "L1"
+    }
+  ],
+  "related_files": [
+    {
+      "file": "sovereign/tests/ObservedRecoveryTest.kt",
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "edges": 2
+    }
+  ],
+  "related_truncated": false
+}

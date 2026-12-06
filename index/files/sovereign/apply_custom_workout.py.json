@@ -1,0 +1,22 @@
+{
+  "file": "sovereign/apply_custom_workout.py",
+  "symbols": [
+    {
+      "symbol": "apply_custom_workout.py",
+      "file": "sovereign/apply_custom_workout.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_custom_workout.py",
+      "line": "L9"
+    },
+    {
+      "symbol": "Small, regression-tested improvements to the existing custom routine editor.",
+      "file": "sovereign/apply_custom_workout.py",
+      "line": "L2"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

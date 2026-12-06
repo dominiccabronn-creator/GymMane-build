@@ -1,0 +1,57 @@
+{
+  "file": "sovereign/flutter/training_intelligence.dart",
+  "symbols": [
+    {
+      "symbol": "action",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "evaluate",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "InsightAction",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "reason",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "sets",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "target",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "training_intelligence.dart",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": ""
+    },
+    {
+      "symbol": "TrainingInsight",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "TrainingIntelligence",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "weight",
+      "file": "sovereign/flutter/training_intelligence.dart",
+      "line": "L9"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

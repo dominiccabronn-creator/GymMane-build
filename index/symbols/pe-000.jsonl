@@ -1,0 +1,8 @@
+{"symbol":"permissions","file":".github/workflows/build-gymmane-apk.yml","line":"L17"}
+{"symbol":"permissions","file":".github/workflows/build-sovereign-preview.yml","line":"L15"}
+{"symbol":"permissions","file":".github/workflows/graphify.yml","line":"L23"}
+{"symbol":"permissions","file":".github/workflows/graphify.yml","line":"L54"}
+{"symbol":"persist-credentials","file":".github/workflows/build-gymmane-apk.yml","line":"L32"}
+{"symbol":"persist-credentials","file":".github/workflows/build-sovereign-preview.yml","line":"L30"}
+{"symbol":"persist-credentials","file":".github/workflows/graphify.yml","line":"L36"}
+{"symbol":"personalCeiling","file":"sovereign/flutter/sovereign_copy.dart","line":"L47"}

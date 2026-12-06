@@ -1,0 +1,42 @@
+{
+  "file": "sovereign/flutter/sovereign_routine_copy.dart",
+  "symbols": [
+    {
+      "symbol": "copyConfirm",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "copyNormal",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "exactHelp",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "exactPlan",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "sovereign_routine_copy.dart",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignRoutineCopy",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "weightHint",
+      "file": "sovereign/flutter/sovereign_routine_copy.dart",
+      "line": "L3"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

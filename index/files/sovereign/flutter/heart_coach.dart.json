@@ -1,0 +1,27 @@
+{
+  "file": "sovereign/flutter/heart_coach.dart",
+  "symbols": [
+    {
+      "symbol": "assess",
+      "file": "sovereign/flutter/heart_coach.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "CoachAction",
+      "file": "sovereign/flutter/heart_coach.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "heart_coach.dart",
+      "file": "sovereign/flutter/heart_coach.dart",
+      "line": ""
+    },
+    {
+      "symbol": "HeartCoach",
+      "file": "sovereign/flutter/heart_coach.dart",
+      "line": "L4"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

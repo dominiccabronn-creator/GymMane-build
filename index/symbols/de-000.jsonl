@@ -1,0 +1,15 @@
+{"symbol":".decodeHr()","file":"sovereign/android/SovereignHeartBridge.kt","line":"L442"}
+{"symbol":".detach()","file":"sovereign/android/SovereignHeartBridge.kt","line":"L234"}
+{"symbol":"_delete","file":"sovereign/flutter/sovereign_heart_screen.dart","line":"L151"}
+{"symbol":"decode","file":"sovereign/flutter/biomarker_record.dart","line":"L60"}
+{"symbol":"decode","file":"sovereign/flutter/daily_readiness.dart","line":"L31"}
+{"symbol":"decode","file":"sovereign/flutter/fasting_intelligence.dart","line":"L15"}
+{"symbol":"default","file":".github/workflows/build-gymmane-apk.yml","line":"L10"}
+{"symbol":"defaults","file":".github/workflows/build-gymmane-apk.yml","line":"L24"}
+{"symbol":"defaults","file":".github/workflows/build-sovereign-preview.yml","line":"L22"}
+{"symbol":"delete","file":"sovereign/flutter/sovereign_copy.dart","line":"L12"}
+{"symbol":"delete","file":"sovereign/flutter/sovereign_longevity_copy.dart","line":"L17"}
+{"symbol":"deleteBody","file":"sovereign/flutter/sovereign_copy.dart","line":"L10"}
+{"symbol":"deleteConfirm","file":"sovereign/flutter/sovereign_longevity_copy.dart","line":"L18"}
+{"symbol":"deleteTitle","file":"sovereign/flutter/sovereign_copy.dart","line":"L9"}
+{"symbol":"description","file":".github/workflows/build-gymmane-apk.yml","line":"L7"}

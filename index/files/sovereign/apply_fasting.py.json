@@ -1,0 +1,22 @@
+{
+  "file": "sovereign/apply_fasting.py",
+  "symbols": [
+    {
+      "symbol": "apply_fasting.py",
+      "file": "sovereign/apply_fasting.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "Enhance the existing fasting card without introducing a second data store.",
+      "file": "sovereign/apply_fasting.py",
+      "line": "L2"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_fasting.py",
+      "line": "L10"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

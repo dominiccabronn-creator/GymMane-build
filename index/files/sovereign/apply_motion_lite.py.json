@@ -1,0 +1,22 @@
+{
+  "file": "sovereign/apply_motion_lite.py",
+  "symbols": [
+    {
+      "symbol": "apply_motion_lite.py",
+      "file": "sovereign/apply_motion_lite.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "Lightweight visual upgrade on the existing vector exercise renderer.",
+      "file": "sovereign/apply_motion_lite.py",
+      "line": "L2"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_motion_lite.py",
+      "line": "L12"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_fasting_intelligence.py",
+  "symbols": [
+    {
+      "symbol": "apply_fasting_intelligence.py",
+      "file": "sovereign/apply_fasting_intelligence.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_fasting_intelligence.py",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

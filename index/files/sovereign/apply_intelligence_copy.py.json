@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_intelligence_copy.py",
+  "symbols": [
+    {
+      "symbol": "Apply the Sovereign Romanian catalog after all cumulative module patches.",
+      "file": "sovereign/apply_intelligence_copy.py",
+      "line": "L2"
+    },
+    {
+      "symbol": "apply_intelligence_copy.py",
+      "file": "sovereign/apply_intelligence_copy.py",
+      "line": "L1"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

@@ -1,0 +1,57 @@
+{
+  "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+  "symbols": [
+    {
+      "symbol": "_clock",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "_FastingIntelligenceScreenState",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "_meal",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "_routine",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "_schedule",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L34"
+    },
+    {
+      "symbol": "_stamp",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L58"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "fasting_intelligence_screen.dart",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": ""
+    },
+    {
+      "symbol": "FastingIntelligenceScreen",
+      "file": "sovereign/flutter/fasting_intelligence_screen.dart",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

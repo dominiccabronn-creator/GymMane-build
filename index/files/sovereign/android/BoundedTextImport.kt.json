@@ -1,0 +1,24 @@
+{
+  "file": "sovereign/android/BoundedTextImport.kt",
+  "symbols": [
+    {
+      "symbol": "BoundedTextImport.kt",
+      "file": "sovereign/android/BoundedTextImport.kt",
+      "line": "L1"
+    },
+    {
+      "symbol": "readBoundedText()",
+      "file": "sovereign/android/BoundedTextImport.kt",
+      "line": "L7"
+    }
+  ],
+  "related_files": [
+    {
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "edges": 1
+    }
+  ],
+  "related_truncated": false
+}

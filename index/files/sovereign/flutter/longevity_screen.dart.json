@@ -1,0 +1,72 @@
+{
+  "file": "sovereign/flutter/longevity_screen.dart",
+  "symbols": [
+    {
+      "symbol": "_BiomarkerEditor",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L58"
+    },
+    {
+      "symbol": "_BiomarkerEditorState",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L63"
+    },
+    {
+      "symbol": "_date",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L68"
+    },
+    {
+      "symbol": "_form",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L64"
+    },
+    {
+      "symbol": "_metric",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L65"
+    },
+    {
+      "symbol": "_number",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L69"
+    },
+    {
+      "symbol": "_record",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L32"
+    },
+    {
+      "symbol": "_unit",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L66"
+    },
+    {
+      "symbol": "_value",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L67"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L61"
+    },
+    {
+      "symbol": "longevity_screen.dart",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": ""
+    },
+    {
+      "symbol": "LongevityScreen",
+      "file": "sovereign/flutter/longevity_screen.dart",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

@@ -1,0 +1,37 @@
+{
+  "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+  "symbols": [
+    {
+      "symbol": "intake",
+      "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "keys",
+      "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "now",
+      "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "nutrition_intelligence_test.dart",
+      "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+      "line": ""
+    },
+    {
+      "symbol": "stable",
+      "file": "sovereign/flutter/nutrition_intelligence_test.dart",
+      "line": "L9"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

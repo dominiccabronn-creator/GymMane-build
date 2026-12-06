@@ -1,0 +1,37 @@
+{
+  "file": "sovereign/flutter/sovereign_fast_clock.dart",
+  "symbols": [
+    {
+      "symbol": "at",
+      "file": "sovereign/flutter/sovereign_fast_clock.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "format",
+      "file": "sovereign/flutter/sovereign_fast_clock.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "sovereign_fast_clock.dart",
+      "file": "sovereign/flutter/sovereign_fast_clock.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignFastClock",
+      "file": "sovereign/flutter/sovereign_fast_clock.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "startRangeHint",
+      "file": "sovereign/flutter/sovereign_fast_clock.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "validStart",
+      "file": "sovereign/flutter/sovereign_fast_clock.dart",
+      "line": "L24"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

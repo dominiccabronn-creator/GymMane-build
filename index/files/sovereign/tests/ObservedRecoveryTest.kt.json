@@ -1,0 +1,24 @@
+{
+  "file": "sovereign/tests/ObservedRecoveryTest.kt",
+  "symbols": [
+    {
+      "symbol": "main()",
+      "file": "sovereign/tests/ObservedRecoveryTest.kt",
+      "line": "L3"
+    },
+    {
+      "symbol": "ObservedRecoveryTest.kt",
+      "file": "sovereign/tests/ObservedRecoveryTest.kt",
+      "line": "L1"
+    }
+  ],
+  "related_files": [
+    {
+      "file": "sovereign/android/ObservedRecovery.kt",
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "edges": 2
+    }
+  ],
+  "related_truncated": false
+}

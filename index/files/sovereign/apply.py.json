@@ -1,0 +1,27 @@
+{
+  "file": "sovereign/apply.py",
+  "symbols": [
+    {
+      "symbol": "apply.py",
+      "file": "sovereign/apply.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "copy()",
+      "file": "sovereign/apply.py",
+      "line": "L20"
+    },
+    {
+      "symbol": "Install the additive Sovereign sensor preview on the audited offline baseline.",
+      "file": "sovereign/apply.py",
+      "line": "L2"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply.py",
+      "line": "L13"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

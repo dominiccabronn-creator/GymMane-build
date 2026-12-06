@@ -1,0 +1,9 @@
+{"symbol":".disconnect()","file":"sovereign/android/SovereignHeartBridge.kt","line":"L223"}
+{"symbol":"didChangeAppLifecycleState","file":"sovereign/flutter/sovereign_heart_screen.dart","line":"L39"}
+{"symbol":"didUpdateWidget","file":"sovereign/flutter/sovereign_workout_panel.dart","line":"L37"}
+{"symbol":"disclaimer","file":"sovereign/flutter/sovereign_longevity_copy.dart","line":"L3"}
+{"symbol":"disconnect","file":"sovereign/flutter/sovereign_copy.dart","line":"L18"}
+{"symbol":"dispose","file":"sovereign/flutter/sovereign_heart_screen.dart","line":"L44"}
+{"symbol":"dispose","file":"sovereign/flutter/sovereign_workout_panel.dart","line":"L46"}
+{"symbol":"distribution","file":".github/workflows/build-gymmane-apk.yml","line":"L44"}
+{"symbol":"distribution","file":".github/workflows/build-sovereign-preview.yml","line":"L42"}

@@ -1,0 +1,57 @@
+{
+  "file": "sovereign/flutter/readiness_screen.dart",
+  "symbols": [
+    {
+      "symbol": "_day",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "_rating",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L59"
+    },
+    {
+      "symbol": "_ReadinessScreenState",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "_stress",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "_symptoms",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L27"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "initState",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "readiness_screen.dart",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": ""
+    },
+    {
+      "symbol": "ReadinessScreen",
+      "file": "sovereign/flutter/readiness_screen.dart",
+      "line": "L5"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

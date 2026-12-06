@@ -1,0 +1,67 @@
+{
+  "file": "sovereign/flutter/nutrition_intelligence.dart",
+  "symbols": [
+    {
+      "symbol": "complete",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "completedDays",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "compute",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L24"
+    },
+    {
+      "symbol": "confirmed",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "day",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "estimatedMaintenance",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "kg",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "nutrition_intelligence.dart",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": ""
+    },
+    {
+      "symbol": "NutritionDay",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "NutritionReview",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "protein",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "WeightDay",
+      "file": "sovereign/flutter/nutrition_intelligence.dart",
+      "line": "L9"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

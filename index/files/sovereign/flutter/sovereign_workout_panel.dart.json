@@ -1,0 +1,102 @@
+{
+  "file": "sovereign/flutter/sovereign_workout_panel.dart",
+  "symbols": [
+    {
+      "symbol": "_advice",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L86"
+    },
+    {
+      "symbol": "_busy",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L25"
+    },
+    {
+      "symbol": "_error",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L27"
+    },
+    {
+      "symbol": "_poll",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L51"
+    },
+    {
+      "symbol": "_polling",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L24"
+    },
+    {
+      "symbol": "_SovereignWorkoutPanelState",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "_start",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L67"
+    },
+    {
+      "symbol": "_status",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L22"
+    },
+    {
+      "symbol": "_symptoms",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L26"
+    },
+    {
+      "symbol": "_timer",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L21"
+    },
+    {
+      "symbol": "_window",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L23"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L107"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "didUpdateWidget",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L37"
+    },
+    {
+      "symbol": "dispose",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L46"
+    },
+    {
+      "symbol": "initState",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L30"
+    },
+    {
+      "symbol": "session",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "sovereign_workout_panel.dart",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignWorkoutPanel",
+      "file": "sovereign/flutter/sovereign_workout_panel.dart",
+      "line": "L12"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

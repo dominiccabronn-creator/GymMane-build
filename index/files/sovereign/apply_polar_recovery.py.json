@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_polar_recovery.py",
+  "symbols": [
+    {
+      "symbol": "apply_polar_recovery.py",
+      "file": "sovereign/apply_polar_recovery.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_polar_recovery.py",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

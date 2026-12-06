@@ -1,0 +1,37 @@
+{
+  "file": "sovereign/flutter/weekly_intelligence.dart",
+  "symbols": [
+    {
+      "symbol": "compute",
+      "file": "sovereign/flutter/weekly_intelligence.dart",
+      "line": "L28"
+    },
+    {
+      "symbol": "meanProtein",
+      "file": "sovereign/flutter/weekly_intelligence.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "metPrescription",
+      "file": "sovereign/flutter/weekly_intelligence.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "volume",
+      "file": "sovereign/flutter/weekly_intelligence.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "weekly_intelligence.dart",
+      "file": "sovereign/flutter/weekly_intelligence.dart",
+      "line": ""
+    },
+    {
+      "symbol": "WeeklyIntelligence",
+      "file": "sovereign/flutter/weekly_intelligence.dart",
+      "line": "L6"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

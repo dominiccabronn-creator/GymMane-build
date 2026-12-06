@@ -1,0 +1,32 @@
+{
+  "file": "sovereign/android/SovereignHeartService.kt",
+  "symbols": [
+    {
+      "symbol": ".onBind()",
+      "file": "sovereign/android/SovereignHeartService.kt",
+      "line": "L17"
+    },
+    {
+      "symbol": ".onDestroy()",
+      "file": "sovereign/android/SovereignHeartService.kt",
+      "line": "L48"
+    },
+    {
+      "symbol": ".onStartCommand()",
+      "file": "sovereign/android/SovereignHeartService.kt",
+      "line": "L19"
+    },
+    {
+      "symbol": "SovereignHeartService",
+      "file": "sovereign/android/SovereignHeartService.kt",
+      "line": "L14"
+    },
+    {
+      "symbol": "SovereignHeartService.kt",
+      "file": "sovereign/android/SovereignHeartService.kt",
+      "line": "L1"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

@@ -1,0 +1,52 @@
+{
+  "file": "sovereign/flutter/sovereign_training_screen.dart",
+  "symbols": [
+    {
+      "symbol": "_insight",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L64"
+    },
+    {
+      "symbol": "_recovered",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "_routine",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "_SovereignTrainingScreenState",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "_symptoms",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L19"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "sovereign_training_screen.dart",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignTrainingScreen",
+      "file": "sovereign/flutter/sovereign_training_screen.dart",
+      "line": "L6"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

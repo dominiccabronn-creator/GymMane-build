@@ -1,0 +1,147 @@
+{
+  "file": "sovereign/flutter/sovereign_heart_screen.dart",
+  "symbols": [
+    {
+      "symbol": "_action",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L75"
+    },
+    {
+      "symbol": "_busy",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "_ceiling",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L25"
+    },
+    {
+      "symbol": "_channel",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "_date",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L88"
+    },
+    {
+      "symbol": "_delete",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L151"
+    },
+    {
+      "symbol": "_energy",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L23"
+    },
+    {
+      "symbol": "_export",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L93"
+    },
+    {
+      "symbol": "_exportEvents",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L103"
+    },
+    {
+      "symbol": "_history",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "_maxHr",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L24"
+    },
+    {
+      "symbol": "_message",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L21"
+    },
+    {
+      "symbol": "_refresh",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L54"
+    },
+    {
+      "symbol": "_saveCheckin",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L166"
+    },
+    {
+      "symbol": "_settingsLoaded",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L26"
+    },
+    {
+      "symbol": "_sleep",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L22"
+    },
+    {
+      "symbol": "_SovereignHeartScreenState",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "_status",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "_timer",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L19"
+    },
+    {
+      "symbol": "_v",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L177"
+    },
+    {
+      "symbol": "_zones",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L118"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L180"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "didChangeAppLifecycleState",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L39"
+    },
+    {
+      "symbol": "dispose",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L44"
+    },
+    {
+      "symbol": "initState",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L29"
+    },
+    {
+      "symbol": "sovereign_heart_screen.dart",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignHeartScreen",
+      "file": "sovereign/flutter/sovereign_heart_screen.dart",
+      "line": "L8"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

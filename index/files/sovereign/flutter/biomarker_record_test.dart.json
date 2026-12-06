@@ -1,0 +1,32 @@
+{
+  "file": "sovereign/flutter/biomarker_record_test.dart",
+  "symbols": [
+    {
+      "symbol": "a",
+      "file": "sovereign/flutter/biomarker_record_test.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "b",
+      "file": "sovereign/flutter/biomarker_record_test.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "biomarker_record_test.dart",
+      "file": "sovereign/flutter/biomarker_record_test.dart",
+      "line": ""
+    },
+    {
+      "symbol": "c",
+      "file": "sovereign/flutter/biomarker_record_test.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/biomarker_record_test.dart",
+      "line": "L4"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

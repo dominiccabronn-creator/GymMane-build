@@ -1,0 +1,72 @@
+{
+  "file": "sovereign/flutter/fasting_intelligence.dart",
+  "symbols": [
+    {
+      "symbol": "compareStarts",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L55"
+    },
+    {
+      "symbol": "decode",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "fasting_intelligence.dart",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": ""
+    },
+    {
+      "symbol": "FastingIntelligence",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L27"
+    },
+    {
+      "symbol": "FastScheduleDay",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "firstMealDuring",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L41"
+    },
+    {
+      "symbol": "fromJson",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "history",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L47"
+    },
+    {
+      "symbol": "hours",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "latestMeal",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L35"
+    },
+    {
+      "symbol": "timedCaloric",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L30"
+    },
+    {
+      "symbol": "toJson",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "valid",
+      "file": "sovereign/flutter/fasting_intelligence.dart",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

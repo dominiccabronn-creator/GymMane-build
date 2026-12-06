@@ -1,0 +1,137 @@
+{
+  "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+  "symbols": [
+    {
+      "symbol": "active",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "cancel",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "comparison",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L21"
+    },
+    {
+      "symbol": "comparisonHelp",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L22"
+    },
+    {
+      "symbol": "confirm",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "conflict",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "duration",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "end",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "FastingIntelligenceCopy",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L1"
+    },
+    {
+      "symbol": "help",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "history",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "inactive",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "mealHelp",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "noMeal",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "noRoutine",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L23"
+    },
+    {
+      "symbol": "noSchedule",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "ramadan",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L24"
+    },
+    {
+      "symbol": "remove",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L19"
+    },
+    {
+      "symbol": "save",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "schedule",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "sovereign_fasting_intelligence_copy.dart",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": ""
+    },
+    {
+      "symbol": "start",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "startTime",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "title",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "weekdays",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L25"
+    },
+    {
+      "symbol": "yes",
+      "file": "sovereign/flutter/sovereign_fasting_intelligence_copy.dart",
+      "line": "L12"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

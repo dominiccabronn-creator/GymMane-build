@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/flutter/motion_lite_test.dart",
+  "symbols": [
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/motion_lite_test.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "motion_lite_test.dart",
+      "file": "sovereign/flutter/motion_lite_test.dart",
+      "line": ""
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

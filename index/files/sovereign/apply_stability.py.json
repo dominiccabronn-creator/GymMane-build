@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_stability.py",
+  "symbols": [
+    {
+      "symbol": "apply_stability.py",
+      "file": "sovereign/apply_stability.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "Preserve original import behavior but enforce the existing cap before…",
+      "file": "sovereign/apply_stability.py",
+      "line": "L2"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

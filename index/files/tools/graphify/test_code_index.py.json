@@ -1,0 +1,51 @@
+{
+  "file": "tools/graphify/test_code_index.py",
+  "symbols": [
+    {
+      "symbol": ".test_denials()",
+      "file": "tools/graphify/test_code_index.py",
+      "line": "L8"
+    },
+    {
+      "symbol": ".test_empty_graph_fails()",
+      "file": "tools/graphify/test_code_index.py",
+      "line": "L31"
+    },
+    {
+      "symbol": ".test_index()",
+      "file": "tools/graphify/test_code_index.py",
+      "line": "L17"
+    },
+    {
+      "symbol": "CodeIndexTests",
+      "file": "tools/graphify/test_code_index.py",
+      "line": "L7"
+    },
+    {
+      "symbol": "test_code_index.py",
+      "file": "tools/graphify/test_code_index.py",
+      "line": "L1"
+    }
+  ],
+  "related_files": [
+    {
+      "file": "tools/graphify/code_index.py",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "edges": 4
+    },
+    {
+      "file": "tools/graphify/code_index.py",
+      "relation": "imports",
+      "confidence": "EXTRACTED",
+      "edges": 3
+    },
+    {
+      "file": "tools/graphify/code_index.py",
+      "relation": "imports_from",
+      "confidence": "EXTRACTED",
+      "edges": 1
+    }
+  ],
+  "related_truncated": false
+}

@@ -1,0 +1,27 @@
+{
+  "file": "sovereign/apply_custom_advanced.py",
+  "symbols": [
+    {
+      "symbol": "apply_custom_advanced.py",
+      "file": "sovereign/apply_custom_advanced.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_custom_advanced.py",
+      "line": "L10"
+    },
+    {
+      "symbol": "section()",
+      "file": "sovereign/apply_custom_advanced.py",
+      "line": "L13"
+    },
+    {
+      "symbol": "swap()",
+      "file": "sovereign/apply_custom_advanced.py",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

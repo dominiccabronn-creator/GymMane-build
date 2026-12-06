@@ -1,0 +1,24 @@
+{
+  "file": "tools/graphify/build.sh",
+  "symbols": [
+    {
+      "symbol": "build.sh",
+      "file": "tools/graphify/build.sh",
+      "line": "L1"
+    },
+    {
+      "symbol": "build.sh script",
+      "file": "tools/graphify/build.sh",
+      "line": "L1"
+    }
+  ],
+  "related_files": [
+    {
+      "file": ".github/workflows/graphify.yml",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "edges": 1
+    }
+  ],
+  "related_truncated": false
+}

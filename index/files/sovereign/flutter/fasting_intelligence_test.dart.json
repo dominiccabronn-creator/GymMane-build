@@ -1,0 +1,27 @@
+{
+  "file": "sovereign/flutter/fasting_intelligence_test.dart",
+  "symbols": [
+    {
+      "symbol": "fasting_intelligence_test.dart",
+      "file": "sovereign/flutter/fasting_intelligence_test.dart",
+      "line": ""
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/fasting_intelligence_test.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "meal",
+      "file": "sovereign/flutter/fasting_intelligence_test.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "now",
+      "file": "sovereign/flutter/fasting_intelligence_test.dart",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

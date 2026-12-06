@@ -1,0 +1,62 @@
+{
+  "file": "sovereign/flutter/biomarker_record.dart",
+  "symbols": [
+    {
+      "symbol": "biomarker_record.dart",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": ""
+    },
+    {
+      "symbol": "BiomarkerRecord",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L34"
+    },
+    {
+      "symbol": "BiomarkerSpec",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "biomarkerSpecs",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "decode",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L60"
+    },
+    {
+      "symbol": "fromJson",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L49"
+    },
+    {
+      "symbol": "label",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "previousComparable",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L73"
+    },
+    {
+      "symbol": "toJson",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L46"
+    },
+    {
+      "symbol": "units",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "value",
+      "file": "sovereign/flutter/biomarker_record.dart",
+      "line": "L38"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

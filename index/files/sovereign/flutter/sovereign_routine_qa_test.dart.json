@@ -1,0 +1,27 @@
+{
+  "file": "sovereign/flutter/sovereign_routine_qa_test.dart",
+  "symbols": [
+    {
+      "symbol": "bench",
+      "file": "sovereign/flutter/sovereign_routine_qa_test.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/sovereign_routine_qa_test.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "routine",
+      "file": "sovereign/flutter/sovereign_routine_qa_test.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "sovereign_routine_qa_test.dart",
+      "file": "sovereign/flutter/sovereign_routine_qa_test.dart",
+      "line": ""
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

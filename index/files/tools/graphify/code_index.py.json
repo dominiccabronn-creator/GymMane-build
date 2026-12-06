@@ -1,0 +1,81 @@
+{
+  "file": "tools/graphify/code_index.py",
+  "symbols": [
+    {
+      "symbol": "allowed()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L18"
+    },
+    {
+      "symbol": "build_index()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L91"
+    },
+    {
+      "symbol": "code_index.py",
+      "file": "tools/graphify/code_index.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "dump()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L68"
+    },
+    {
+      "symbol": "git()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L34"
+    },
+    {
+      "symbol": "jsonl()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L72"
+    },
+    {
+      "symbol": "main()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L140"
+    },
+    {
+      "symbol": "prefix()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L78"
+    },
+    {
+      "symbol": "source_path()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L81"
+    },
+    {
+      "symbol": "Stage committed source only; produce small, GitHub-readable navigation indexes.",
+      "file": "tools/graphify/code_index.py",
+      "line": "L2"
+    },
+    {
+      "symbol": "stage()",
+      "file": "tools/graphify/code_index.py",
+      "line": "L37"
+    }
+  ],
+  "related_files": [
+    {
+      "file": "tools/graphify/test_code_index.py",
+      "relation": "calls",
+      "confidence": "EXTRACTED",
+      "edges": 4
+    },
+    {
+      "file": "tools/graphify/test_code_index.py",
+      "relation": "imports",
+      "confidence": "EXTRACTED",
+      "edges": 3
+    },
+    {
+      "file": "tools/graphify/test_code_index.py",
+      "relation": "imports_from",
+      "confidence": "EXTRACTED",
+      "edges": 1
+    }
+  ],
+  "related_truncated": false
+}

@@ -1,0 +1,82 @@
+{
+  "file": "sovereign/flutter/sovereign_workout_link.dart",
+  "symbols": [
+    {
+      "symbol": "_linked",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "_recordingId",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "_starting",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "_workoutKey",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "applySummary",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L114"
+    },
+    {
+      "symbol": "channel",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "finish",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L91"
+    },
+    {
+      "symbol": "lastError",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "mark",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L63"
+    },
+    {
+      "symbol": "setEvent",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L75"
+    },
+    {
+      "symbol": "setWindow",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L107"
+    },
+    {
+      "symbol": "sovereign_workout_link.dart",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": ""
+    },
+    {
+      "symbol": "SovereignWorkoutLink",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "startFor",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L22"
+    },
+    {
+      "symbol": "status",
+      "file": "sovereign/flutter/sovereign_workout_link.dart",
+      "line": "L17"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

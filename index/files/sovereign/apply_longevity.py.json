@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_longevity.py",
+  "symbols": [
+    {
+      "symbol": "apply_longevity.py",
+      "file": "sovereign/apply_longevity.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_longevity.py",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

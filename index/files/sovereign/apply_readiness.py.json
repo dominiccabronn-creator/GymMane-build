@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/apply_readiness.py",
+  "symbols": [
+    {
+      "symbol": "apply_readiness.py",
+      "file": "sovereign/apply_readiness.py",
+      "line": "L1"
+    },
+    {
+      "symbol": "replace()",
+      "file": "sovereign/apply_readiness.py",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

@@ -1,0 +1,54 @@
+{
+  "file": "sovereign/tests/BoundedTextImportTest.kt",
+  "symbols": [
+    {
+      "symbol": ".read()",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L15"
+    },
+    {
+      "symbol": ".read()",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L26"
+    },
+    {
+      "symbol": ".read()",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L31"
+    },
+    {
+      "symbol": "BoundedTextImportTest.kt",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L1"
+    },
+    {
+      "symbol": "InputStream",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L14"
+    },
+    {
+      "symbol": "InputStream",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L24"
+    },
+    {
+      "symbol": "InputStream",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L30"
+    },
+    {
+      "symbol": "main()",
+      "file": "sovereign/tests/BoundedTextImportTest.kt",
+      "line": "L7"
+    }
+  ],
+  "related_files": [
+    {
+      "file": "sovereign/android/BoundedTextImport.kt",
+      "relation": "calls",
+      "confidence": "INFERRED",
+      "edges": 1
+    }
+  ],
+  "related_truncated": false
+}

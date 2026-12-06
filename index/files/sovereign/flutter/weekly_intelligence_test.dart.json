@@ -1,0 +1,47 @@
+{
+  "file": "sovereign/flutter/weekly_intelligence_test.dart",
+  "symbols": [
+    {
+      "symbol": "good",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "now",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "old",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "other",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "session",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "target",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "weekly_intelligence_test.dart",
+      "file": "sovereign/flutter/weekly_intelligence_test.dart",
+      "line": ""
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

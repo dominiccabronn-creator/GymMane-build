@@ -1,0 +1,82 @@
+{
+  "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+  "symbols": [
+    {
+      "symbol": "caveat",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "days",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "estimate",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "help",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "insufficient",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "logged",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "noLog",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "noMeals",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "noRecipes",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L14"
+    },
+    {
+      "symbol": "NutritionIntelligenceCopy",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L1"
+    },
+    {
+      "symbol": "protein",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "recipeHelp",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "recipes",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "sovereign_nutrition_intelligence_copy.dart",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": ""
+    },
+    {
+      "symbol": "title",
+      "file": "sovereign/flutter/sovereign_nutrition_intelligence_copy.dart",
+      "line": "L2"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

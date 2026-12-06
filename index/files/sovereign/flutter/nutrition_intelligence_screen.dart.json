@@ -1,0 +1,32 @@
+{
+  "file": "sovereign/flutter/nutrition_intelligence_screen.dart",
+  "symbols": [
+    {
+      "symbol": "_NutritionIntelligenceScreenState",
+      "file": "sovereign/flutter/nutrition_intelligence_screen.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "build",
+      "file": "sovereign/flutter/nutrition_intelligence_screen.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "createState",
+      "file": "sovereign/flutter/nutrition_intelligence_screen.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "nutrition_intelligence_screen.dart",
+      "file": "sovereign/flutter/nutrition_intelligence_screen.dart",
+      "line": ""
+    },
+    {
+      "symbol": "NutritionIntelligenceScreen",
+      "file": "sovereign/flutter/nutrition_intelligence_screen.dart",
+      "line": "L7"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

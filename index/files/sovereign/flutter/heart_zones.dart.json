@@ -1,0 +1,27 @@
+{
+  "file": "sovereign/flutter/heart_zones.dart",
+  "symbols": [
+    {
+      "symbol": "durations",
+      "file": "sovereign/flutter/heart_zones.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "heart_zones.dart",
+      "file": "sovereign/flutter/heart_zones.dart",
+      "line": ""
+    },
+    {
+      "symbol": "HeartZones",
+      "file": "sovereign/flutter/heart_zones.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "zone",
+      "file": "sovereign/flutter/heart_zones.dart",
+      "line": "L3"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

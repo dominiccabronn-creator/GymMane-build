@@ -1,0 +1,17 @@
+{
+  "file": "sovereign/flutter/daily_readiness_test.dart",
+  "symbols": [
+    {
+      "symbol": "daily_readiness_test.dart",
+      "file": "sovereign/flutter/daily_readiness_test.dart",
+      "line": ""
+    },
+    {
+      "symbol": "main",
+      "file": "sovereign/flutter/daily_readiness_test.dart",
+      "line": "L4"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}

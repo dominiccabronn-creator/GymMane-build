@@ -1,0 +1,127 @@
+{
+  "file": "sovereign/flutter/sovereign_command_copy.dart",
+  "symbols": [
+    {
+      "symbol": "cautious",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L8"
+    },
+    {
+      "symbol": "CommandCenterCopy",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L1"
+    },
+    {
+      "symbol": "copied",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L23"
+    },
+    {
+      "symbol": "copy",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L22"
+    },
+    {
+      "symbol": "current",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L15"
+    },
+    {
+      "symbol": "fasting",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L11"
+    },
+    {
+      "symbol": "latest",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L18"
+    },
+    {
+      "symbol": "longevity",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L12"
+    },
+    {
+      "symbol": "noPlan",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L20"
+    },
+    {
+      "symbol": "noReadiness",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L7"
+    },
+    {
+      "symbol": "noSession",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L19"
+    },
+    {
+      "symbol": "nutrition",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L10"
+    },
+    {
+      "symbol": "planHelp",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L21"
+    },
+    {
+      "symbol": "polar",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L13"
+    },
+    {
+      "symbol": "previous",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L16"
+    },
+    {
+      "symbol": "privacy",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L4"
+    },
+    {
+      "symbol": "readiness",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L6"
+    },
+    {
+      "symbol": "recorded",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L9"
+    },
+    {
+      "symbol": "reportHelp",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L17"
+    },
+    {
+      "symbol": "sovereign_command_copy.dart",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": ""
+    },
+    {
+      "symbol": "subtitle",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L3"
+    },
+    {
+      "symbol": "title",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L2"
+    },
+    {
+      "symbol": "training",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L5"
+    },
+    {
+      "symbol": "weekly",
+      "file": "sovereign/flutter/sovereign_command_copy.dart",
+      "line": "L14"
+    }
+  ],
+  "related_files": [],
+  "related_truncated": false
+}
