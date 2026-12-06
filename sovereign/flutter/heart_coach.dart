@@ -18,7 +18,8 @@ class HeartCoach {
       return cardio ? CoachAction.ease : CoachAction.rest;
     }
     if (rpe != null && rpe >= 9.5) return cardio ? CoachAction.ease : CoachAction.rest;
-    if (!signalValid || bpm == null || rpe == null || rpe < 1 || rpe > 10) {
+    if (!signalValid || bpm == null || bpm < 20 || bpm > 250 ||
+        rpe == null || !rpe.isFinite || rpe < 1 || rpe > 10) {
       return CoachAction.insufficient;
     }
     if (cardio || deload || !completedTarget || rpe > 8) return CoachAction.maintain;

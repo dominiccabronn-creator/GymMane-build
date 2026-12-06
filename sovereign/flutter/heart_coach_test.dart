@@ -24,6 +24,13 @@ void main() {
     expect(advice(rpe: null, bpm: 80), CoachAction.insufficient);
     expect(advice(signal: false, repeated: true), CoachAction.insufficient);
   });
+  test('non-finite RPE and out-of-range pulse cannot authorize progression', () {
+    expect(advice(rpe: double.nan, repeated: true), CoachAction.insufficient);
+    expect(advice(rpe: double.negativeInfinity, repeated: true), CoachAction.insufficient);
+    expect(advice(rpe: double.infinity, repeated: true), CoachAction.rest);
+    expect(advice(bpm: 19, repeated: true), CoachAction.insufficient);
+    expect(advice(bpm: 251, ceiling: null, repeated: true), CoachAction.insufficient);
+  });
   test('only appropriate completed targets allow conservative progression', () {
     expect(advice(), CoachAction.considerReps);
     expect(advice(repeated: true), CoachAction.reviewProgression);
