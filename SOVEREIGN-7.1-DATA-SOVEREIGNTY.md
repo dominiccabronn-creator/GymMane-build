@@ -13,3 +13,6 @@ Based on PR #12 (7fdebf756c4a8fa7b3d73219170cf12d1f7f9c82). Graphify manifest in
 ## Validation
 
 Unsigned audit CI applies the new overlay after the cumulative overlays, runs existing full/focused Flutter and native tests plus bounded ZIP tests. A successful CI run is not native SQLite/device validation. Do not merge this draft as release acceptance. Never uninstall the existing app on the strength of this candidate. No signing, APK packaging, or release.
+
+## CI repair (2026-12-06)
+Run 47645244727 applied the overlay, passed existing JVM tests and dependency resolution, but stopped before static analysis and Flutter tests because the upstream does not track `gradlew`. The audit now explicitly selects the pinned Gradle 8.14 distribution, initializes SDK paths, compiles Kotlin without packaging/signing, and executes analysis/full/focused tests independently after dependency resolution. Added a read-your-writes regression assertion to preserve synchronous load behavior while preference writes remain serialized. No validation gate was removed. Results pending the new run.

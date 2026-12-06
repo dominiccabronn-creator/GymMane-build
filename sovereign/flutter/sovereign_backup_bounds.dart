@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
+import 'dart:io' as io;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -97,7 +97,7 @@ Archive decodeBoundedBackup(Uint8List bytes) {
       payload = Uint8List.sublistView(bytes, dataStart, dataEnd);
     } else {
       final sink = _BoundedSink(size);
-      final decoder = ZLibDecoder(raw: true).startChunkedConversion(sink);
+      final decoder = io.ZLibDecoder(raw: true).startChunkedConversion(sink);
       for (var offset = dataStart; offset < dataEnd;) {
         final stop = (offset + 16384).clamp(offset, dataEnd).toInt();
         decoder.addSlice(bytes, offset, stop, false);

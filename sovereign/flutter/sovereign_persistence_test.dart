@@ -21,6 +21,7 @@ void main() {
     await store.init();
     final first = store.saveChecked({'profile': {'name': 'first'}});
     final second = store.saveChecked({'profile': {'name': 'second'}});
+    expect(store.load()['profile'], {'name': 'second'});
     expect(await first, isTrue);
     expect(await second, isTrue);
     expect(store.load()['profile'], {'name': 'second'});

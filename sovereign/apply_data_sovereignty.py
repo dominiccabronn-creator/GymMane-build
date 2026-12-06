@@ -49,6 +49,8 @@ edit(store, '  SharedPreferences? _prefs;', '''  SharedPreferences? _prefs;
   final persistenceFailure = ValueNotifier<String?>(null);
   bool _corruptState = false;
   Future<void> _writeTail = Future<void>.value();
+  String? _pendingText;
+  int _writeGeneration = 0;
 
   static bool validStoredState(String? raw) {
     if (raw == null) return true;
@@ -58,6 +60,7 @@ edit(store, '  SharedPreferences? _prefs;', '''  SharedPreferences? _prefs;
       return false;
     }
   }''')
+edit(store, '      raw = _prefs?.getString(_key);', '      raw = _pendingText ?? _prefs?.getString(_key);')
 edit(store, '    return decodeState(raw);', '''    if (!validStoredState(raw)) {
       _corruptState = true;
       persistenceFailure.value = 'Stored state is invalid; writes blocked to preserve original data.';
@@ -95,6 +98,10 @@ edit(store, '''  Future<void> save(Map<String, dynamic> data, {Map<String, Strin
       persistenceFailure.value = 'State encoding failed.';
       return Future.value(false);
     }
+    if (_corruptState) return Future.value(false);
+    // Preserve synchronous read-your-writes while disk operations serialize.
+    final generation = ++_writeGeneration;
+    _pendingText = text;
     final operation = _writeTail.then((_) async {
       try {
         if (_corruptState) return false;
@@ -112,6 +119,8 @@ edit(store, '''  Future<void> save(Map<String, dynamic> data, {Map<String, Strin
       } catch (_) {
         persistenceFailure.value = 'State write failed; export and verify recovery before closing.';
         return false;
+      } finally {
+        if (generation == _writeGeneration) _pendingText = null;
       }
     });
     _writeTail = operation.then<void>((_) {});
@@ -300,6 +309,7 @@ edit(app, "child: kIsWeb ? _WebFrame(child: child!) : KeyboardGuard(child: _Butt
             ),""")
 
 auto = "lib/services/auto_backup.dart"
+edit(auto, "import 'package:archive/archive.dart';\n", "")
 edit(auto, "import 'backup_zip.dart';", """import 'backup_zip.dart';
 import 'sovereign_backup_bounds.dart';""")
 edit(auto, '''    fit.persistNow();
