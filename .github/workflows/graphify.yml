@@ -1,0 +1,87 @@
+name: Graphify code index
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/graphify.yml'
+      - 'tools/graphify/**'
+      - '.graphifyignore'
+  push:
+    branches: [main]
+    paths:
+      - 'sovereign/**/*.dart'
+      - 'sovereign/**/*.kt'
+      - 'sovereign/**/*.kts'
+      - 'sovereign/**/*.py'
+      - 'scripts/**/*.py'
+      - 'scripts/**/*.sh'
+      - '.github/workflows/**'
+      - 'tools/graphify/**'
+      - '.graphifyignore'
+      - 'AGENTS.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: graphify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test filtering and compact index
+        run: python3 -m unittest discover -s tools/graphify -p 'test_*.py'
+      - name: Build isolated offline AST index
+        run: bash tools/graphify/build.sh "$RUNNER_TEMP/graphify-publish"
+      - name: Save curated index
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: graphify-index
+          path: ${{ runner.temp }}/graphify-publish/
+          retention-days: 3
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event.repository.private == true && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: graphify-index
+          path: ${{ runner.temp }}/graphify-publish
+      - name: Publish dedicated private branch
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ART="$RUNNER_TEMP/graphify-publish"
+          test "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_sha"])' "$ART/manifest.json")" = "$SOURCE_SHA"
+          if [ "$(git rev-parse HEAD)" != "$SOURCE_SHA" ]; then echo "Newer main exists; skip stale publication."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git ls-remote --heads origin refs/heads/graphify-index)" ]; then
+            git fetch --no-tags origin refs/heads/graphify-index:refs/remotes/origin/graphify-index
+            git switch -c graphify-index --track origin/graphify-index
+            grep -q '<!-- graphify-ci-managed -->' README.md
+            git rm -r --ignore-unmatch -- graphify-out index manifest.json README.md
+          else
+            git switch --orphan graphify-index
+          fi
+          test -z "$(find "$ART" -type l -print -quit)"
+          cp -a "$ART/graphify-out" "$ART/index" "$ART/manifest.json" "$ART/README.md" .
+          git add -- graphify-out index manifest.json README.md
+          if git diff --cached --quiet; then echo "Index unchanged."; exit 0; fi
+          git commit -m "Graphify index for $SOURCE_SHA"
+          git push origin HEAD:refs/heads/graphify-index

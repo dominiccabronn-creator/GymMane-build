@@ -1,0 +1,10 @@
+# GymMane-build — agent instructions
+
+This is a private build and overlay repository for GymMane/Sovereign, not a complete Flutter app checkout. The APK workflows fetch the audited upstream revision and apply the committed patches. Read the actual workflow to verify the current upstream pin and patch order before changes. Preserve offline operation, signing continuity, personal health privacy and existing user data. Never access or expose signing keys, tokens, private health data or device backups. Do not sign, release or deploy outside the user's explicit approval. Treat biomarker/readiness/fitness logic as software, not medical validation; run relevant tests before claiming behavior.
+
+## Graphify code navigation
+- Before broad code exploration, read `manifest.json` on this repository's private `graphify-index` branch; compare its source_sha with the target source revision. If missing/stale, consult the source diff and use focused source search.
+- For orientation read `index/files.jsonl`; for a known file read `index/files/<repo-relative-path>.json`; for a known symbol read `index/symbols.json` and the matching prefix shard `index/symbols/<prefix>-000.jsonl`, etc. Prefix = first two lowercase ASCII letters/digits after removing punctuation and underscores, padded with underscores. Consult only relevant shards, not the full graph.
+- Prefer local Graphify def/callers/callees/outline or scoped query if CLI and a current graph are available. Graph edges are hints, not permission or proof; verify source definitions and call sites. Dart extraction and patch-script embedded text can be incomplete.
+- CI indexes only committed source in an isolated offline container, not upstream, assembled app, data, credentials, signing files or APKs. Do not relax this boundary or add API keys for Graphify. No Oracle services or paid inference needed. Only generated graph and compact index are published to the dedicated private branch.
+- Run relevant Flutter/Kotlin tests and validate patch application using existing workflows when appropriate. Keep the existing build and release workflows unchanged unless a separate task requires them.
