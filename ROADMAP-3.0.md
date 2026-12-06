@@ -35,3 +35,21 @@ The installed 2.7 baseline remains unchanged. This branch of development produce
 - Repeat with Bluetooth disabled, permissions denied, app paused and process killed. No stale data shown as live.
 - Check workout logging, backup/restore, notifications, widgets and NFC in the preview. Test airplane mode with Bluetooth manually enabled.
 - Do not promote to production until a persistent signing key and reliable backup/restore exist.
+
+
+## P0 workout-coach increment (feature/workout-heart-coach) — source implemented, not yet validated
+- An explicitly started connectedDevice foreground service keeps BLE recording across navigation and screen lock. Optional auto-start at workout initiation requires an already connected sensor and user opt-in. The workout closes the linked recording; notification has a stop action.
+- Native event table records workout start/end, set completion/undo, updated RPE, rest start/end and pause/resume against the recording's monotonic clock. Set payload includes exercise ID/name, muscle, weight kg, reps, side reps, RPE, duration and distance. SQLite v1→v2 migration adds event table.
+- In both workout layouts, the new panel displays live BPM and the observed mean/max in the 20 seconds before the last set completion marker. This window is NOT an exact measurement of set start/end. Set-level timing and complete heart-rate recovery protocols need dedicated instrumentation.
+- Workout summaries use recorded samples between linked workout markers, populate original hrAvg/hrMax fields, and retain separate exports of raw samples and JSON event data.
+- Advice is local and advisory: personal threshold, symptoms, RPE, completed repetition target, comparable history, deload state and signal freshness. No automatic changes to load, no readiness claim from pulse alone. Cardio warnings can recommend easing intensity; adaptive cardio target progression, longitudinal training load and recovery still pending.
+- Added decision-policy regression tests. Centralized Romanian module strings to address previous localization failure without disabling upstream tests.
+- CI, Polar real-device testing, screen-off endurance, data gaps, foreground-service restart/stop and actual workout correlation still require verification.
+- Still no automatic reconnection or cross-segment aggregation, encrypted backup, permanent signing key, Polar PPI/PPG/ACC, HRR protocol, medical biomarker vault or complete longevity/nutrition engine. Preview data remain private to app sandbox but not additionally encrypted.
+
+## Nutrition fasting enhancement — source implemented, pending CI/device validation
+- Reuse original fasting state and backup format. Visible opt-in on today's Nutrition screen; existing tracker preference respected.
+- Start now, from last logged meal, or explicit date/time within the preceding 48 hours; edit start, stop, cancel and history remain available. Historical/manual overlaps rejected for selected start. Original minimum recorded duration of ten minutes retained.
+- Live elapsed, remaining to selected goal, and time beyond 16 hours calculated independently from persisted timestamps, updated each second while visible; no background timer required. Goal default 16h, existing presets retained. No recommendation to prolong a fast or claimed physiological phases.
+- Existing local notifications reused; no added permissions/network dependencies. Immediate persistence initiated on start/stop/cancel; no claim of crash-safe storage until tested.
+- Unit tests cover exact 16-hour boundary, different goals, negative clock differences, start validation, formatting beyond 24 hours. Physical testing needed across midnight, process restart, notification delivery, and existing backup restore.

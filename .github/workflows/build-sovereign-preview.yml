@@ -1,9 +1,9 @@
-name: Build Sovereign 3.0 sensor preview
+name: Build Sovereign Command Center
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [feature/sovereign-command-center, main]
     paths:
       - '.github/workflows/build-sovereign-preview.yml'
       - 'sovereign/**'
@@ -66,15 +66,54 @@ jobs:
         run: |
           python3 ../builder/scripts/harden_gymmane.py . baseline
           python3 ../builder/sovereign/apply.py .
+          python3 ../builder/sovereign/apply_fasting.py .
+          python3 ../builder/sovereign/apply_custom_workout.py .
+          python3 ../builder/sovereign/apply_motion_lite.py .
+          python3 ../builder/sovereign/apply_stability.py .
+          python3 ../builder/sovereign/apply_training_intelligence.py .
+          python3 ../builder/sovereign/apply_readiness.py .
+          python3 ../builder/sovereign/apply_custom_advanced.py .
+          python3 ../builder/sovereign/apply_polar_recovery.py .
+
+          python3 ../builder/sovereign/apply_longevity.py .
+          python3 ../builder/sovereign/apply_adaptive_nutrition.py .
+          python3 ../builder/sovereign/apply_fasting_intelligence.py .
+          python3 ../builder/sovereign/apply_command_center.py .
+          python3 ../builder/sovereign/apply_intelligence_copy.py .
+
+      - name: Test native bounded text import
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v kotlinc
+          mkdir -p output
+          kotlinc android/app/src/main/kotlin/com/gymmane/app/BoundedTextImport.kt ../builder/sovereign/tests/BoundedTextImportTest.kt -include-runtime -d "$RUNNER_TEMP/bounded-text-test.jar"
+          java -jar "$RUNNER_TEMP/bounded-text-test.jar" | tee output/native-import-test.txt
+          kotlinc android/app/src/main/kotlin/com/gymmane/app/ObservedRecovery.kt ../builder/sovereign/tests/ObservedRecoveryTest.kt -include-runtime -d "$RUNNER_TEMP/recovery-test.jar"
+          java -jar "$RUNNER_TEMP/recovery-test.jar" | tee output/native-recovery-test.txt
 
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
 
       - name: Static analysis
-        run: flutter analyze --no-fatal-infos
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p output
+          flutter analyze --no-fatal-infos | tee output/flutter-analysis.txt
 
-      - name: Run Flutter tests
-        run: flutter test
+      - name: Run Flutter tests with machine-readable report
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p output
+          flutter test --machine | tee output/flutter-tests.jsonl
+
+      - name: Run focused custom routine regression tests
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart test/motion_lite_test.dart test/training_intelligence_test.dart test/daily_readiness_test.dart test/custom_workout_advanced_test.dart test/biomarker_record_test.dart test/nutrition_intelligence_test.dart test/fasting_intelligence_test.dart test/weekly_intelligence_test.dart --machine | tee output/custom-routine-tests.jsonl
 
       - name: Configure independent APK signing
         shell: bash
@@ -118,30 +157,45 @@ jobs:
             exit 1
           fi
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
-          cp "$apk" output/GymMane-Sovereign-3-preview-arm64.apk
+          cp "$apk" output/GymMane-Sovereign-7-Command-Center-arm64.apk
           git rev-parse HEAD > output/source-commit.txt
-          printf '%s\n' 'sovereign-3-preview' > output/profile.txt
+          printf '%s\n' 'sovereign-command-center' > output/profile.txt
           flutter --version > output/flutter-version.txt
           flutter pub deps --json > output/dependencies.json
           if [[ -f android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt ]]; then
             git add -N android/app/src/main/kotlin/com/gymmane/app/PrivateStateBridge.kt
           fi
-          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt lib/screens/sovereign_heart_screen.dart lib/services/heart_zones.dart test/heart_zones_test.dart
-          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services test > output/security.patch
+          git add -N android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt android/app/src/main/kotlin/com/gymmane/app/SovereignHeartService.kt lib/screens/sovereign_heart_screen.dart lib/screens/sovereign_workout_panel.dart lib/services/heart_zones.dart lib/services/heart_coach.dart lib/services/sovereign_workout_link.dart lib/l10n/sovereign_copy.dart test/heart_zones_test.dart test/heart_coach_test.dart lib/services/sovereign_fast_clock.dart test/sovereign_fast_clock_test.dart lib/l10n/sovereign_routine_copy.dart test/sovereign_routine_qa_test.dart test/motion_lite_test.dart lib/services/training_intelligence.dart lib/screens/sovereign_training_screen.dart test/training_intelligence_test.dart lib/models/daily_readiness.dart lib/screens/readiness_screen.dart test/daily_readiness_test.dart lib/widgets/set_prescription_editor.dart test/custom_workout_advanced_test.dart lib/models/biomarker_record.dart lib/screens/longevity_screen.dart lib/l10n/sovereign_longevity_copy.dart test/biomarker_record_test.dart lib/services/nutrition_intelligence.dart lib/screens/nutrition_intelligence_screen.dart lib/l10n/sovereign_nutrition_intelligence_copy.dart test/nutrition_intelligence_test.dart lib/services/fasting_intelligence.dart lib/screens/fasting_intelligence_screen.dart lib/l10n/sovereign_fasting_intelligence_copy.dart test/fasting_intelligence_test.dart lib/services/weekly_intelligence.dart lib/screens/sovereign_command_center.dart lib/l10n/sovereign_command_copy.dart lib/l10n/sovereign_intelligence_copy.dart test/weekly_intelligence_test.dart android/app/src/main/kotlin/com/gymmane/app/BoundedTextImport.kt android/app/src/main/kotlin/com/gymmane/app/ObservedRecovery.kt
+          git diff -- android/app/build.gradle.kts android/app/src/main lib/screens lib/services lib/state lib/models lib/l10n lib/widgets test > output/security.patch
           git -C ../builder rev-parse HEAD > output/builder-commit.txt
           grep -F 'android.permission.BLUETOOTH_SCAN' output/permissions.txt
+          grep -F 'android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE' output/permissions.txt
           "$tools/aapt" dump badging "$apk" > output/badging.txt
           grep -F "package: name='com.gymmane.sovereign'" output/badging.txt
-          (cd output && sha256sum GymMane-Sovereign-3-preview-arm64.apk > SHA256SUMS.txt)
+          (cd output && sha256sum GymMane-Sovereign-7-Command-Center-arm64.apk > SHA256SUMS.txt)
 
       - name: Remove temporary signing material
         if: always()
         run: rm -f android/key.properties android/app/gymmane-local.jks
 
+      - name: Upload QA logs even if validation fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sovereign-command-center-QA-logs
+          path: |
+            upstream/output/native-import-test.txt
+            upstream/output/native-recovery-test.txt
+            upstream/output/flutter-analysis.txt
+            upstream/output/flutter-tests.jsonl
+            upstream/output/custom-routine-tests.jsonl
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload verified APK and reports
         uses: actions/upload-artifact@v4
         with:
-          name: GymMane-Sovereign-3-preview-arm64
+          name: GymMane-Sovereign-7-Command-Center-arm64
           path: upstream/output/
           if-no-files-found: error
           retention-days: 30
