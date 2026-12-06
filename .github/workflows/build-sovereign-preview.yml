@@ -75,6 +75,8 @@ jobs:
           python3 ../builder/sovereign/apply_custom_advanced.py .
           python3 ../builder/sovereign/apply_polar_recovery.py .
 
+          python3 ../builder/sovereign/apply_intelligence_copy.py .
+
       - name: Test native bounded text import
         shell: bash
         run: |

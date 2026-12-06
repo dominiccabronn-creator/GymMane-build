@@ -182,7 +182,7 @@ replace(panel, "    final cardio = ex != null && fit.modeOf(ex.id) == 'cardio';"
     if (_timedSet != null && (!timed || !identical(pending, _timedSet))) _cancelTiming();""")
 replace(panel, "          if (!active)\n", """          if (pending != null && pending.prescription != null && prescriptionLabel(pending.prescription!).isNotEmpty)
             Text(prescriptionLabel(pending.prescription!)),
-          if (timed && pending != null && ex != null) ...[
+          if (timed) ...[
             Text(pending.workSeconds == null ? 'Optional measured work interval' :
               'Recorded work: ${pending.workSeconds}s'),
             TextButton(
