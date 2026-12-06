@@ -150,3 +150,16 @@ void validateBackupReferences(Archive archive, Map<String, dynamic> state) {
     throw const FormatException('Missing alarm media');
   }
 }
+
+
+/// Content CRCs (not cryptographic authentication) for auto-backup deduplication.
+/// Sorting prevents entry ordering and ZIP timestamps from masking changes.
+int backupContentFingerprint(Archive archive) {
+  final entries = archive.files.where((f) => f.isFile).toList()
+    ..sort((a, b) => a.name.compareTo(b.name));
+  final manifest = [
+    for (final entry in entries)
+      [entry.name, entry.size, getCrc32(entry.readBytes()!)],
+  ];
+  return getCrc32(utf8.encode(jsonEncode(manifest)));
+}

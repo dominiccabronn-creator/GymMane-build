@@ -85,7 +85,7 @@ internal object HeartSnapshot {
                 name in setOf("kind", "payload", "workout_key") -> {
                     val value = boundedText(row, i, if (name == "payload") 64000 else 4096)
                     if (name == "payload") JSONObject(value)
-                    if (name == "kind") require(value in setOf("workout_start", "workout_end", "set_done", "set_undo", "pause", "resume", "exercise", "set_rpe", "symptoms", "rest_start", "rest_end"))
+                    if (name == "kind") require(value in setOf("workout_start", "workout_end", "set_done", "set_undo", "pause", "resume", "exercise", "set_rpe", "symptoms", "rest_start", "rest_end", "set_start", "set_end"))
                     out.put(name, value)
                 }
                 else -> {

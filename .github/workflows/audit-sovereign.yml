@@ -95,6 +95,11 @@ jobs:
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
 
+      - name: Compile Android Kotlin without packaging or signing
+        if: github.ref == 'refs/heads/feature/sovereign-data-sovereignty'
+        working-directory: upstream/android
+        run: ./gradlew :app:compileDebugKotlin --no-daemon
+
       - name: Static analysis
         shell: bash
         run: |

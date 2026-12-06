@@ -14,6 +14,14 @@ Uint8List zip(Map<String, String> files) {
 }
 
 void main() {
+  test('deduplication includes sensor-only changes and ignores entry order', () {
+    final a = decodeBoundedBackup(zip({'gymmane.json': '{}', heartSnapshotEntry: 'one'}));
+    final b = decodeBoundedBackup(zip({heartSnapshotEntry: 'one', 'gymmane.json': '{}'}));
+    final c = decodeBoundedBackup(zip({'gymmane.json': '{}', heartSnapshotEntry: 'two'}));
+    expect(backupContentFingerprint(a), backupContentFingerprint(b));
+    expect(backupContentFingerprint(a), isNot(backupContentFingerprint(c)));
+  });
+
   test('valid ZIP and media references', () {
     final a = decodeBoundedBackup(zip({'gymmane.json': '{}', 'media/a.png': 'abc'}));
     validateBackupReferences(a, {'profile': {}, 'media': {'a': 'media/a.png'}});

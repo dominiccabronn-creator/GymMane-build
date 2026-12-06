@@ -287,4 +287,42 @@ edit(test, '''    fit.resetAllData();
     expect(await restoreBackupZip(ZipEncoder().encodeBytes(stripped)), true);
     expect(fit.timeline, isEmpty);''', '''    expect(await restoreBackupZip(ZipEncoder().encodeBytes(stripped)), false);
     expect(fit.timeline, hasLength(1));''')
+
+app = "lib/app/gymmane_app.dart"
+edit(app, "import '../state/fit_state.dart';", """import '../state/fit_state.dart';
+import '../services/local_store.dart';
+import '../widgets/sovereign_persistence_notice.dart';""")
+copy("flutter/sovereign_persistence_notice.dart", "lib/widgets/sovereign_persistence_notice.dart")
+edit(app, "child: kIsWeb ? _WebFrame(child: child!) : KeyboardGuard(child: _ButtonNavScrim(child: child!)),",
+     """child: SovereignPersistenceNotice(
+              failure: Store.instance.persistenceFailure,
+              child: kIsWeb ? _WebFrame(child: child!) : KeyboardGuard(child: _ButtonNavScrim(child: child!)),
+            ),""")
+
+auto = "lib/services/auto_backup.dart"
+edit(auto, "import 'backup_zip.dart';", """import 'backup_zip.dart';
+import 'sovereign_backup_bounds.dart';""")
+edit(auto, '''    fit.persistNow();
+    final crc = getCrc32(utf8.encode(jsonEncode(Store.finite(fit.toJson()))));
+    if (!force && crc == _lastCrc && lastAt != null) {
+      lastAt = DateTime.now();
+      return true;
+    }
+    final zip = await buildBackupZip();
+    if (!isValidBackupZip(zip)) return false;''', '''    if (!await fit.persistChecked()) return false;
+    final zip = await buildBackupZip();
+    final archive = decodeBoundedBackup(zip);
+    // Compare content, not ZIP timestamps, and include sensor-only changes.
+    final crc = backupContentFingerprint(archive);
+    if (!force && crc == _lastCrc && lastAt != null) {
+      lastAt = DateTime.now();
+      return true;
+    }''')
+# Keep the existing automatic merge path but prevent imported exercise IDs
+# from becoming filesystem paths. A complete transactional merge is separate.
+edit(backup, "await MediaStore.saveBytes(id, MediaStore.extOf(path), bytes)",
+     "await MediaStore.saveBytes('restore', MediaStore.extOf(path), bytes)")
+
+copy("flutter/sovereign_persistence_test.dart", "test/sovereign_persistence_test.dart")
+
 print("Data Sovereignty audit candidate applied (unsigned tests only).")
