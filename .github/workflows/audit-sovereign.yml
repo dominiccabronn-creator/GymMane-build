@@ -1,0 +1,127 @@
+name: Sovereign final audit (unsigned tests only)
+
+on:
+  push:
+    branches: [audit/final-comprehensive]
+  workflow_dispatch:
+
+concurrency:
+  group: sovereign-final-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: upstream
+    steps:
+      - name: Checkout build scripts
+        uses: actions/checkout@v4
+        with:
+          path: builder
+          persist-credentials: false
+
+      - name: Checkout audited upstream source
+        uses: actions/checkout@v4
+        with:
+          repository: InlitX/GymMane
+          ref: 363ff5e5a56169bdf5335bb75b16c151aa69258f
+          path: upstream
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.41.9'
+
+      - name: Set up Android SDK without obsolete tools package
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+
+      - name: Verify installed Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          flutter doctor -v
+
+      - name: Apply offline baseline and sensor preview
+        run: |
+          python3 ../builder/scripts/harden_gymmane.py . baseline
+          python3 ../builder/sovereign/apply.py .
+          python3 ../builder/sovereign/apply_fasting.py .
+          python3 ../builder/sovereign/apply_custom_workout.py .
+          python3 ../builder/sovereign/apply_motion_lite.py .
+          python3 ../builder/sovereign/apply_stability.py .
+          python3 ../builder/sovereign/apply_training_intelligence.py .
+          python3 ../builder/sovereign/apply_readiness.py .
+          python3 ../builder/sovereign/apply_custom_advanced.py .
+          python3 ../builder/sovereign/apply_polar_recovery.py .
+
+          python3 ../builder/sovereign/apply_longevity.py .
+          python3 ../builder/sovereign/apply_adaptive_nutrition.py .
+          python3 ../builder/sovereign/apply_fasting_intelligence.py .
+          python3 ../builder/sovereign/apply_command_center.py .
+          python3 ../builder/sovereign/apply_intelligence_copy.py .
+
+      - name: Test native bounded text import
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v kotlinc
+          mkdir -p output
+          kotlinc android/app/src/main/kotlin/com/gymmane/app/BoundedTextImport.kt ../builder/sovereign/tests/BoundedTextImportTest.kt -include-runtime -d "$RUNNER_TEMP/bounded-text-test.jar"
+          java -jar "$RUNNER_TEMP/bounded-text-test.jar" | tee output/native-import-test.txt
+          kotlinc android/app/src/main/kotlin/com/gymmane/app/ObservedRecovery.kt ../builder/sovereign/tests/ObservedRecoveryTest.kt -include-runtime -d "$RUNNER_TEMP/recovery-test.jar"
+          java -jar "$RUNNER_TEMP/recovery-test.jar" | tee output/native-recovery-test.txt
+
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Static analysis
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p output
+          flutter analyze --no-fatal-infos | tee output/flutter-analysis.txt
+
+      - name: Run Flutter tests with machine-readable report
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p output
+          flutter test --machine | tee output/flutter-tests.jsonl
+
+      - name: Run focused custom routine regression tests
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart test/motion_lite_test.dart test/training_intelligence_test.dart test/daily_readiness_test.dart test/custom_workout_advanced_test.dart test/biomarker_record_test.dart test/nutrition_intelligence_test.dart test/fasting_intelligence_test.dart test/weekly_intelligence_test.dart --machine | tee output/custom-routine-tests.jsonl
+
+      - name: Upload audit test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sovereign-final-audit-tests
+          path: |
+            upstream/output/native-import-test.txt
+            upstream/output/native-recovery-test.txt
+            upstream/output/flutter-analysis.txt
+            upstream/output/flutter-tests.jsonl
+            upstream/output/custom-routine-tests.jsonl
+          if-no-files-found: warn
+          retention-days: 30

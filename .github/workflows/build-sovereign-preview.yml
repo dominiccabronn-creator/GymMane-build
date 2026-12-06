@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/build-sovereign-preview.yml'
       - 'sovereign/**'
+      - 'scripts/**'
 
 concurrency:
   group: sovereign-preview-${{ github.ref }}
@@ -163,6 +164,9 @@ jobs:
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
           if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
             test "$(cat output/signing-mode.txt)" = "persistent"
+            # Pin the public certificate of the first verified permanent release.
+            grep -Fx "Signer #1 certificate SHA-256 digest: 3853e54e6f07ed3d6f5fb5a444e15fbcd841698b41f793fdbc8ee8f975d255a2" output/signature.txt
+            test "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' output/signature.txt)" -eq 1
           fi
           cp "$apk" output/GymMane-Sovereign-7-Command-Center-arm64.apk
           git rev-parse HEAD > output/source-commit.txt
