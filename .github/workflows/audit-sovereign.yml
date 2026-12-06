@@ -2,7 +2,7 @@ name: Sovereign final audit (unsigned tests only)
 
 on:
   push:
-    branches: [audit/final-comprehensive]
+    branches: [audit/final-comprehensive, feature/sovereign-data-sovereignty]
   workflow_dispatch:
 
 concurrency:
@@ -77,6 +77,9 @@ jobs:
           python3 ../builder/sovereign/apply_fasting_intelligence.py .
           python3 ../builder/sovereign/apply_command_center.py .
           python3 ../builder/sovereign/apply_intelligence_copy.py .
+          if [[ "$GITHUB_REF" == "refs/heads/feature/sovereign-data-sovereignty" ]]; then
+            python3 ../builder/sovereign/apply_data_sovereignty.py .
+          fi
 
       - name: Test native bounded text import
         shell: bash
