@@ -72,6 +72,8 @@ jobs:
           python3 ../builder/sovereign/apply_stability.py .
           python3 ../builder/sovereign/apply_training_intelligence.py .
 
+          python3 ../builder/sovereign/apply_intelligence_copy.py .
+
       - name: Test native bounded text import
         shell: bash
         run: |
