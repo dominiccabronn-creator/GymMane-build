@@ -3,7 +3,7 @@ name: Build Sovereign Command Center
 on:
   workflow_dispatch:
   push:
-    branches: [feature/sovereign-command-center, main]
+    branches: [feature/sovereign-command-center, feature/permanent-apk-signing, main]
     paths:
       - '.github/workflows/build-sovereign-preview.yml'
       - 'sovereign/**'
@@ -130,11 +130,15 @@ jobs:
             keytool -list -keystore android/app/gymmane-local.jks -storepass "$password" -alias gymmane >/dev/null
             echo 'persistent' > output/signing-mode.txt
           elif [[ -z "$KEYSTORE_BASE64" && -z "$KEYSTORE_PASSWORD" ]]; then
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+              echo "::error::Permanent APK signing is mandatory on main. Configure GYMMANE_KEYSTORE_BASE64 and GYMMANE_KEYSTORE_PASSWORD in repository Actions secrets."
+              exit 1
+            fi
             password=$(openssl rand -hex 24)
             echo "::add-mask::$password"
-            keytool -genkeypair -keystore android/app/gymmane-local.jks -storetype PKCS12 -storepass "$password" -keypass "$password" -alias gymmane -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=GymMane independent test build"
+            keytool -genkeypair -keystore android/app/gymmane-local.jks -storetype PKCS12 -storepass "$password" -keypass "$password" -alias gymmane -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=GymMane temporary preview build"
             echo 'ephemeral-test-only' > output/signing-mode.txt
-            echo "::warning::Temporary signing key. Do not rely on this APK for future in-place updates."
+            echo "::warning::Temporary preview key. This APK cannot update an installation signed with another key."
           else
             echo 'Both signing secrets must be set together.' >&2
             exit 1
@@ -157,6 +161,9 @@ jobs:
             exit 1
           fi
           "$tools/apksigner" verify --verbose --print-certs "$apk" | tee output/signature.txt
+          if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            test "$(cat output/signing-mode.txt)" = "persistent"
+          fi
           cp "$apk" output/GymMane-Sovereign-7-Command-Center-arm64.apk
           git rev-parse HEAD > output/source-commit.txt
           printf '%s\n' 'sovereign-command-center' > output/profile.txt
