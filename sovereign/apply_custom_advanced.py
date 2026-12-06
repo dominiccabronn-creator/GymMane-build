@@ -194,3 +194,7 @@ replace(panel, "          if (!active)\n", """          if (pending != null && p
           ],
           if (!active)
 """)
+
+# The explicit measured markers must be accepted by the existing local recorder.
+replace("android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt",
+        '"rest_start","rest_end"))', '"rest_start","rest_end","set_start","set_end"))')
