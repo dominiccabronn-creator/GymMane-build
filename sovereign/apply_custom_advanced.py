@@ -122,6 +122,19 @@ replace(editor, """                  for (var i = 0; i < plan.length; i++)
                   ],""")
 panel = "lib/screens/sovereign_workout_panel.dart"
 replace(panel, "import 'sovereign_heart_screen.dart';", "import 'sovereign_heart_screen.dart';\nimport '../widgets/set_prescription_editor.dart';")
+replace(panel, "class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> {",
+        "class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> with WidgetsBindingObserver {")
+replace(panel, "    super.initState();", "    super.initState();\n    WidgetsBinding.instance.addObserver(this);")
+replace(panel, "  @override\n  void dispose() {", """  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _timedSet != null && mounted) {
+      setState(_cancelTiming);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);""")
 replace(panel, "  String? _error;", """  String? _error;
   SessionSet? _timedSet;
   final Stopwatch _workWatch = Stopwatch();
@@ -167,7 +180,7 @@ replace(panel, "    final cardio = ex != null && fit.modeOf(ex.id) == 'cardio';"
     final timed = ex != null && fit.modeOf(ex.id).isEmpty && pending != null &&
         pending.kind == SetKind.normal && pending.repsR == null && !fit.sessionPaused;
     if (_timedSet != null && (!timed || !identical(pending, _timedSet))) _cancelTiming();""")
-replace(panel, "          if (!active)\n", """          if (pending?.prescription != null && prescriptionLabel(pending!.prescription!).isNotEmpty)
+replace(panel, "          if (!active)\n", """          if (pending != null && pending.prescription != null && prescriptionLabel(pending.prescription!).isNotEmpty)
             Text(prescriptionLabel(pending.prescription!)),
           if (timed && pending != null && ex != null) ...[
             Text(pending.workSeconds == null ? 'Optional measured work interval' :
