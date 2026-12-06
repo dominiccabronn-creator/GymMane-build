@@ -18,8 +18,9 @@
 {"symbol":"startTime","file":"sovereign/flutter/sovereign_fasting_intelligence_copy.dart","line":"L15"}
 {"symbol":"state","file":"sovereign/flutter/sovereign_copy.dart","line":"L19"}
 {"symbol":"status","file":"sovereign/flutter/sovereign_workout_link.dart","line":"L17"}
+{"symbol":"steps","file":".github/workflows/audit-sovereign.yml","line":"L22"}
 {"symbol":"steps","file":".github/workflows/build-gymmane-apk.yml","line":"L27"}
-{"symbol":"steps","file":".github/workflows/build-sovereign-preview.yml","line":"L25"}
+{"symbol":"steps","file":".github/workflows/build-sovereign-preview.yml","line":"L26"}
 {"symbol":"steps","file":".github/workflows/graphify.yml","line":"L33"}
 {"symbol":"steps","file":".github/workflows/graphify.yml","line":"L56"}
 {"symbol":"stopSession","file":"sovereign/flutter/sovereign_copy.dart","line":"L29"}

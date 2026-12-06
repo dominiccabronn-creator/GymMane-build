@@ -1,8 +1,10 @@
 {"symbol":".pause()","file":"sovereign/android/SovereignHeartBridge.kt","line":"L233"}
+{"symbol":"packages","file":".github/workflows/audit-sovereign.yml","line":"L50"}
 {"symbol":"packages","file":".github/workflows/build-gymmane-apk.yml","line":"L55"}
-{"symbol":"packages","file":".github/workflows/build-sovereign-preview.yml","line":"L53"}
+{"symbol":"packages","file":".github/workflows/build-sovereign-preview.yml","line":"L54"}
+{"symbol":"path","file":".github/workflows/audit-sovereign.yml","line":"L26"}
 {"symbol":"path","file":".github/workflows/build-gymmane-apk.yml","line":"L31"}
-{"symbol":"path","file":".github/workflows/build-sovereign-preview.yml","line":"L29"}
+{"symbol":"path","file":".github/workflows/build-sovereign-preview.yml","line":"L30"}
 {"symbol":"path","file":".github/workflows/graphify.yml","line":"L46"}
 {"symbol":"paths","file":".github/workflows/build-gymmane-apk.yml","line":"L13"}
 {"symbol":"paths","file":".github/workflows/build-sovereign-preview.yml","line":"L7"}

@@ -1,6 +1,7 @@
 {"symbol":".checkins()","file":"sovereign/android/SovereignHeartBridge.kt","line":"L428"}
 {"symbol":"_channel","file":"sovereign/flutter/sovereign_heart_screen.dart","line":"L16"}
+{"symbol":"channel","file":".github/workflows/audit-sovereign.yml","line":"L44"}
 {"symbol":"channel","file":".github/workflows/build-gymmane-apk.yml","line":"L49"}
-{"symbol":"channel","file":".github/workflows/build-sovereign-preview.yml","line":"L47"}
+{"symbol":"channel","file":".github/workflows/build-sovereign-preview.yml","line":"L48"}
 {"symbol":"channel","file":"sovereign/flutter/sovereign_workout_link.dart","line":"L8"}
 {"symbol":"checkinHelp","file":"sovereign/flutter/sovereign_copy.dart","line":"L37"}

@@ -1,4 +1,5 @@
 {"symbol":"_window","file":"sovereign/flutter/sovereign_workout_panel.dart","line":"L23"}
+{"symbol":"with","file":".github/workflows/audit-sovereign.yml","line":"L25"}
 {"symbol":"with","file":".github/workflows/build-gymmane-apk.yml","line":"L30"}
-{"symbol":"with","file":".github/workflows/build-sovereign-preview.yml","line":"L28"}
+{"symbol":"with","file":".github/workflows/build-sovereign-preview.yml","line":"L29"}
 {"symbol":"with","file":".github/workflows/graphify.yml","line":"L35"}

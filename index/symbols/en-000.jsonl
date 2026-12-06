@@ -4,5 +4,5 @@
 {"symbol":"energy","file":"sovereign/flutter/sovereign_copy.dart","line":"L43"}
 {"symbol":"Enhance the existing fasting card without introducing a second data store.","file":"sovereign/apply_fasting.py","line":"L2"}
 {"symbol":"env","file":".github/workflows/build-gymmane-apk.yml","line":"L68"}
-{"symbol":"env","file":".github/workflows/build-sovereign-preview.yml","line":"L120"}
+{"symbol":"env","file":".github/workflows/build-sovereign-preview.yml","line":"L121"}
 {"symbol":"env","file":".github/workflows/graphify.yml","line":"L65"}

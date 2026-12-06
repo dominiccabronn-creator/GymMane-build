@@ -5,8 +5,9 @@
 {"symbol":"decode","file":"sovereign/flutter/daily_readiness.dart","line":"L31"}
 {"symbol":"decode","file":"sovereign/flutter/fasting_intelligence.dart","line":"L15"}
 {"symbol":"default","file":".github/workflows/build-gymmane-apk.yml","line":"L10"}
+{"symbol":"defaults","file":".github/workflows/audit-sovereign.yml","line":"L19"}
 {"symbol":"defaults","file":".github/workflows/build-gymmane-apk.yml","line":"L24"}
-{"symbol":"defaults","file":".github/workflows/build-sovereign-preview.yml","line":"L22"}
+{"symbol":"defaults","file":".github/workflows/build-sovereign-preview.yml","line":"L23"}
 {"symbol":"delete","file":"sovereign/flutter/sovereign_copy.dart","line":"L12"}
 {"symbol":"delete","file":"sovereign/flutter/sovereign_longevity_copy.dart","line":"L17"}
 {"symbol":"deleteBody","file":"sovereign/flutter/sovereign_copy.dart","line":"L10"}

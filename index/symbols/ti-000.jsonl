@@ -1,8 +1,9 @@
 {"symbol":"_timer","file":"sovereign/flutter/sovereign_heart_screen.dart","line":"L19"}
 {"symbol":"_timer","file":"sovereign/flutter/sovereign_workout_panel.dart","line":"L21"}
 {"symbol":"timedCaloric","file":"sovereign/flutter/fasting_intelligence.dart","line":"L30"}
+{"symbol":"timeout-minutes","file":".github/workflows/audit-sovereign.yml","line":"L18"}
 {"symbol":"timeout-minutes","file":".github/workflows/build-gymmane-apk.yml","line":"L23"}
-{"symbol":"timeout-minutes","file":".github/workflows/build-sovereign-preview.yml","line":"L21"}
+{"symbol":"timeout-minutes","file":".github/workflows/build-sovereign-preview.yml","line":"L22"}
 {"symbol":"timeout-minutes","file":".github/workflows/graphify.yml","line":"L32"}
 {"symbol":"timeout-minutes","file":".github/workflows/graphify.yml","line":"L53"}
 {"symbol":"title","file":"sovereign/flutter/sovereign_command_copy.dart","line":"L2"}

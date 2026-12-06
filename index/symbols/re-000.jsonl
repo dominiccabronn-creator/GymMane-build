@@ -19,8 +19,9 @@
 {"symbol":"recorded","file":"sovereign/flutter/sovereign_command_copy.dart","line":"L9"}
 {"symbol":"recordingActive","file":"sovereign/flutter/sovereign_copy.dart","line":"L57"}
 {"symbol":"recordingHelp","file":"sovereign/flutter/sovereign_copy.dart","line":"L55"}
+{"symbol":"ref","file":".github/workflows/audit-sovereign.yml","line":"L33"}
 {"symbol":"ref","file":".github/workflows/build-gymmane-apk.yml","line":"L38"}
-{"symbol":"ref","file":".github/workflows/build-sovereign-preview.yml","line":"L36"}
+{"symbol":"ref","file":".github/workflows/build-sovereign-preview.yml","line":"L37"}
 {"symbol":"ref","file":".github/workflows/graphify.yml","line":"L59"}
 {"symbol":"reference","file":"sovereign/flutter/sovereign_longevity_copy.dart","line":"L12"}
 {"symbol":"remove","file":"sovereign/flutter/sovereign_fasting_intelligence_copy.dart","line":"L19"}
@@ -37,12 +38,14 @@
 {"symbol":"replace()","file":"sovereign/apply_polar_recovery.py","line":"L7"}
 {"symbol":"replace()","file":"sovereign/apply_readiness.py","line":"L7"}
 {"symbol":"reportHelp","file":"sovereign/flutter/sovereign_command_copy.dart","line":"L17"}
+{"symbol":"repository","file":".github/workflows/audit-sovereign.yml","line":"L32"}
 {"symbol":"repository","file":".github/workflows/build-gymmane-apk.yml","line":"L37"}
-{"symbol":"repository","file":".github/workflows/build-sovereign-preview.yml","line":"L35"}
+{"symbol":"repository","file":".github/workflows/build-sovereign-preview.yml","line":"L36"}
 {"symbol":"requiresAndroid","file":"sovereign/flutter/sovereign_copy.dart","line":"L14"}
 {"symbol":"rest","file":"sovereign/flutter/set_prescription_editor.dart","line":"L13"}
 {"symbol":"resting","file":"sovereign/flutter/sovereign_copy.dart","line":"L44"}
 {"symbol":"restingOptional","file":"sovereign/flutter/sovereign_copy.dart","line":"L39"}
+{"symbol":"retention-days","file":".github/workflows/audit-sovereign.yml","line":"L127"}
 {"symbol":"retention-days","file":".github/workflows/build-gymmane-apk.yml","line":"L144"}
-{"symbol":"retention-days","file":".github/workflows/build-sovereign-preview.yml","line":"L200"}
+{"symbol":"retention-days","file":".github/workflows/build-sovereign-preview.yml","line":"L204"}
 {"symbol":"retention-days","file":".github/workflows/graphify.yml","line":"L47"}

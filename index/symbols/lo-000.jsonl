@@ -1,6 +1,7 @@
 {"symbol":"localBle","file":"sovereign/flutter/sovereign_copy.dart","line":"L5"}
+{"symbol":"log-accepted-android-sdk-licenses","file":".github/workflows/audit-sovereign.yml","line":"L51"}
 {"symbol":"log-accepted-android-sdk-licenses","file":".github/workflows/build-gymmane-apk.yml","line":"L56"}
-{"symbol":"log-accepted-android-sdk-licenses","file":".github/workflows/build-sovereign-preview.yml","line":"L54"}
+{"symbol":"log-accepted-android-sdk-licenses","file":".github/workflows/build-sovereign-preview.yml","line":"L55"}
 {"symbol":"logged","file":"sovereign/flutter/sovereign_nutrition_intelligence_copy.dart","line":"L11"}
 {"symbol":"longevity","file":"sovereign/flutter/sovereign_command_copy.dart","line":"L12"}
 {"symbol":"longevity_screen.dart","file":"sovereign/flutter/longevity_screen.dart","line":""}

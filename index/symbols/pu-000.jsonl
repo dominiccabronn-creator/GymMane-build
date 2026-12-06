@@ -1,5 +1,6 @@
 {"symbol":"publish","file":".github/workflows/graphify.yml","line":"L49"}
 {"symbol":"pull_request","file":".github/workflows/graphify.yml","line":"L3"}
+{"symbol":"push","file":".github/workflows/audit-sovereign.yml","line":"L4"}
 {"symbol":"push","file":".github/workflows/build-gymmane-apk.yml","line":"L11"}
 {"symbol":"push","file":".github/workflows/build-sovereign-preview.yml","line":"L5"}
 {"symbol":"push","file":".github/workflows/graphify.yml","line":"L9"}

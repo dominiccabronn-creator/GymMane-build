@@ -1,11 +1,11 @@
 {
-  "source_sha": "950d65fb97bc829e6a0f8a68a1e854552e219777",
+  "source_sha": "5f560472233394808273ffb4d29cccffbc2b3698",
   "graphify_version": "0.9.127",
   "mode": "isolated code-only; network disabled during extraction",
-  "source_files": 65,
-  "indexed_files": 65,
-  "nodes": 825,
-  "edges": 996,
+  "source_files": 66,
+  "indexed_files": 66,
+  "nodes": 863,
+  "edges": 1033,
   "symbol_shards": 114,
-  "source_bytes": 269762
+  "source_bytes": 275657
 }
