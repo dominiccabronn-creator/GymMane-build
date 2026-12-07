@@ -1,0 +1,66 @@
+[
+  {
+    "name": "Barbell Bench Press",
+    "slug": "bench-press",
+    "orig_txt_bytes": 64278,
+    "tech_a_json_bytes": 1323,
+    "tech_b_webp_bytes": 54538,
+    "webp_gen_ms": 351.1
+  },
+  {
+    "name": "Barbell Squat",
+    "slug": "barbell-full-squat",
+    "orig_txt_bytes": 0,
+    "tech_a_json_bytes": 1314,
+    "tech_b_webp_bytes": 72414,
+    "webp_gen_ms": 289.3
+  },
+  {
+    "name": "Deadlift",
+    "slug": "deadlift",
+    "orig_txt_bytes": 26391,
+    "tech_a_json_bytes": 1314,
+    "tech_b_webp_bytes": 77942,
+    "webp_gen_ms": 277.1
+  },
+  {
+    "name": "Dumbbell Biceps Curl",
+    "slug": "bicep-curl",
+    "orig_txt_bytes": 29539,
+    "tech_a_json_bytes": 1271,
+    "tech_b_webp_bytes": 22250,
+    "webp_gen_ms": 181.7
+  },
+  {
+    "name": "Lat Pulldown",
+    "slug": "cable-pulldown",
+    "orig_txt_bytes": 0,
+    "tech_a_json_bytes": 1324,
+    "tech_b_webp_bytes": 32360,
+    "webp_gen_ms": 219.5
+  },
+  {
+    "name": "Push-up",
+    "slug": "push-up",
+    "orig_txt_bytes": 67017,
+    "tech_a_json_bytes": 1271,
+    "tech_b_webp_bytes": 69832,
+    "webp_gen_ms": 274.3
+  },
+  {
+    "name": "Bulgarian Split Squat",
+    "slug": "bulgarian-split-squat",
+    "orig_txt_bytes": 63023,
+    "tech_a_json_bytes": 1359,
+    "tech_b_webp_bytes": 85326,
+    "webp_gen_ms": 313.4
+  },
+  {
+    "name": "Plank",
+    "slug": "plank",
+    "orig_txt_bytes": 63100,
+    "tech_a_json_bytes": 1288,
+    "tech_b_webp_bytes": 10128,
+    "webp_gen_ms": 96.4
+  }
+]
