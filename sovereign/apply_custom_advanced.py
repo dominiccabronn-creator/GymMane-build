@@ -127,8 +127,13 @@ replace(panel, "class _SovereignWorkoutPanelState extends State<SovereignWorkout
 replace(panel, "    super.initState();", "    super.initState();\n    WidgetsBinding.instance.addObserver(this);")
 replace(panel, "  @override\n  void dispose() {", """  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _timedSet != null && mounted) {
-      setState(_cancelTiming);
+    if (state != AppLifecycleState.resumed) {
+      _timer?.cancel();
+      _timer = null;
+      if (_timedSet != null && mounted) setState(_cancelTiming);
+    } else if (mounted) {
+      _timer ??= Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_poll()));
+      unawaited(_poll());
     }
   }
 
@@ -174,7 +179,7 @@ replace(panel, "  String? _error;", """  String? _error;
     }
   }""")
 replace(panel, "      _symptoms = false;", "      _cancelTiming();\n      _symptoms = false;")
-replace(panel, "    _timer?.cancel();", "    _timer?.cancel();\n    _cancelTiming();")
+replace(panel, "    _timer?.cancel();\n    super.dispose();", "    _timer?.cancel();\n    _cancelTiming();\n    super.dispose();")
 replace(panel, "    final cardio = ex != null && fit.modeOf(ex.id) == 'cardio';", """    final cardio = ex != null && fit.modeOf(ex.id) == 'cardio';
     final pending = ex?.sets.where((st) => !st.done).firstOrNull;
     final timed = ex != null && fit.modeOf(ex.id).isEmpty && pending != null &&

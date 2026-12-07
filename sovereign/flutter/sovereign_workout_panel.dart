@@ -126,9 +126,17 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> {
             && st.rpe != null && st.rpe! <= 8);
         if (allTop) {
           final prior = fit.progressHistory(ex.id).take(2).toList();
-          repeatedSuccess = prior.length == 2 && prior.every((h) => working.every((st) =>
-              h.ex.workingSets.any((p) => p.kind == SetKind.normal && (p.weight-st.weight).abs() < .01
-                  && p.reps >= rule.high && p.rpe != null && p.rpe! <= 8)));
+          repeatedSuccess = HeartCoach.hasRepeatedSuccess(
+            currentSets: [for (final st in working) (weight: st.weight, reps: st.weakReps, rpe: st.rpe)],
+            priorSessions: [
+              for (final h in prior)
+                [
+                  for (final p in h.ex.workingSets)
+                    if (p.kind == SetKind.normal) (weight: p.weight, reps: p.reps, rpe: p.rpe),
+                ],
+            ],
+            targetHighReps: rule.high,
+          );
           completedTarget = repeatedSuccess;
         }
       }
