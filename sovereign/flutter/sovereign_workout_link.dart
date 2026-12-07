@@ -73,8 +73,9 @@ class SovereignWorkoutLink {
   }
 
   static Future<void> setEvent(WorkoutSession s, int exIdx, int setIdx, String kind) async {
-    if (!linked(s)) return;
+    if (!linked(s) || exIdx < 0 || exIdx >= s.exercises.length) return;
     final ex = s.exercises[exIdx];
+    if (setIdx < 0 || setIdx >= ex.sets.length) return;
     final st = ex.sets[setIdx];
     await mark(s, kind, {
       'exerciseId': ex.id, 'exerciseName': ex.name, 'muscle': ex.primary,

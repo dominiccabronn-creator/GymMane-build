@@ -50,6 +50,21 @@ replace(state, "    loadNutrition(null);", "    _loadReadiness(null);\n    loadN
 replace(state, "    final map = withMergedExercises(backup);", "    final map = withMergedExercises(backup);\n    _loadReadiness(map['sovereignReadiness']);")
 screen = "lib/screens/sovereign_training_screen.dart"
 replace(screen, "import '../services/training_intelligence.dart';", "import '../services/training_intelligence.dart';\nimport 'readiness_screen.dart';")
+replace(screen, "  bool _symptoms = false;", """  bool _symptoms = false;
+
+  void _syncReadiness() {
+    final readiness = fit.readinessFor(DateTime.now());
+    if (readiness != null) {
+      _recovered = !readiness.cautious;
+      _symptoms = readiness.symptoms;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncReadiness();
+  }""")
 replace(screen, "          const SizedBox(height: 12),", """          const SizedBox(height: 12),
           ListTile(
             title: const Text('Daily Readiness'),
@@ -58,7 +73,7 @@ replace(screen, "          const SizedBox(height: 12),", """          const Size
             trailing: const Icon(Icons.chevron_right),
             onTap: () async {
               await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReadinessScreen()));
-              if (mounted) setState(() {});
+              if (mounted) setState(_syncReadiness);
             },
           ),""")
 replace(screen, "    final insight = TrainingIntelligence.evaluate", "    final readiness = fit.readinessFor(DateTime.now());\n    final insight = TrainingIntelligence.evaluate")

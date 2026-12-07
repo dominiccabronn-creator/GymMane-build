@@ -2,7 +2,9 @@ name: Sovereign final audit (unsigned tests only)
 
 on:
   push:
-    branches: [audit/final-comprehensive, feature/sovereign-data-sovereignty]
+    branches: [audit/final-comprehensive, feature/sovereign-data-sovereignty, 'fix/**']
+  pull_request:
+    branches: [audit/final-comprehensive]
   workflow_dispatch:
 
 concurrency:
@@ -60,6 +62,7 @@ jobs:
           flutter doctor -v
 
       - name: Apply offline baseline and sensor preview
+        id: overlay
         run: |
           python3 ../builder/scripts/harden_gymmane.py . baseline
           python3 ../builder/sovereign/apply.py .
@@ -77,8 +80,11 @@ jobs:
           python3 ../builder/sovereign/apply_fasting_intelligence.py .
           python3 ../builder/sovereign/apply_command_center.py .
           python3 ../builder/sovereign/apply_intelligence_copy.py .
-          if [[ "$GITHUB_REF" == "refs/heads/feature/sovereign-data-sovereignty" ]]; then
+          if [[ -f ../builder/sovereign/apply_data_sovereignty.py ]]; then
             python3 ../builder/sovereign/apply_data_sovereignty.py .
+            echo "data_sovereignty=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "data_sovereignty=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Test native bounded text import
@@ -120,7 +126,7 @@ jobs:
           flutter test test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart test/motion_lite_test.dart test/training_intelligence_test.dart test/daily_readiness_test.dart test/custom_workout_advanced_test.dart test/biomarker_record_test.dart test/nutrition_intelligence_test.dart test/fasting_intelligence_test.dart test/weekly_intelligence_test.dart --machine | tee output/custom-routine-tests.jsonl
 
       - name: Run focused Data Sovereignty tests
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' && github.ref == 'refs/heads/feature/sovereign-data-sovereignty' }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.overlay.outputs.data_sovereignty == 'true' }}
         shell: bash
         run: |
           set -o pipefail
@@ -131,7 +137,7 @@ jobs:
       # Use the same distribution version explicitly, without flutter build apk.
       - name: Set up pinned Gradle for native compile
         id: gradle
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' && github.ref == 'refs/heads/feature/sovereign-data-sovereignty' }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.overlay.outputs.data_sovereignty == 'true' }}
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'

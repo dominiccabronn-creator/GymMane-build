@@ -34,4 +34,20 @@ void main() {
       raw: {'sessions': '['}), isFalse);
     expect(store.persistenceFailure.value, isNotNull);
   });
+
+  test('corrupt stored state blocks normal writes until explicit recoverChecked succeeds', () async {
+    final store = Store.instance;
+    await store.init();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('gymmane_v1', '{corrupt');
+    store.load();
+    expect(store.isCorrupt, isTrue);
+    expect(await store.saveChecked({'profile': {'name': 'blocked'}}), isFalse);
+    expect(await store.recoverChecked({'profile': {'name': 'restored'}}), isTrue);
+    expect(store.isCorrupt, isFalse);
+    expect(store.persistenceFailure.value, isNull);
+    expect(store.load()['profile'], {'name': 'restored'});
+    expect(await store.saveChecked({'profile': {'name': 'next'}}), isTrue);
+    expect(store.load()['profile'], {'name': 'next'});
+  });
 }

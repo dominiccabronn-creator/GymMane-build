@@ -48,6 +48,7 @@ store = "lib/services/local_store.dart"
 edit(store, '  SharedPreferences? _prefs;', '''  SharedPreferences? _prefs;
   final persistenceFailure = ValueNotifier<String?>(null);
   bool _corruptState = false;
+  bool get isCorrupt => _corruptState;
   Future<void> _writeTail = Future<void>.value();
   String? _pendingText;
   int _writeGeneration = 0;
@@ -85,35 +86,51 @@ edit(store, '''  Future<void> save(Map<String, dynamic> data, {Map<String, Strin
     await saveChecked(data, raw: raw);
   }
 
-  Future<bool> saveChecked(Map<String, dynamic> data, {Map<String, String> raw = const {}}) {
+  Future<bool> saveChecked(Map<String, dynamic> data, {Map<String, String> raw = const {}}) =>
+      _writeChecked(data, raw: raw, allowCorruptRecovery: false);
+
+  /// Explicit recovery write used only after restoring a verified backup ZIP.
+  Future<bool> recoverChecked(Map<String, dynamic> data) =>
+      _writeChecked(data, allowCorruptRecovery: true);
+
+  Future<bool> _writeChecked(
+    Map<String, dynamic> data, {
+    Map<String, String> raw = const {},
+    required bool allowCorruptRecovery,
+  }) {
     final String text;
     try {
       var encoded = encode(data);
       for (final e in raw.entries) {
         encoded = encoded.replaceFirst(jsonEncode(rawMark(e.key)), e.value);
       }
-      if (!validStoredState(encoded)) throw const FormatException('Invalid state');
+      if ((raw.isNotEmpty || allowCorruptRecovery) && !validStoredState(encoded)) {
+        throw const FormatException('Invalid state');
+      }
       text = encoded;
     } catch (_) {
       persistenceFailure.value = 'State encoding failed.';
       return Future.value(false);
     }
-    if (_corruptState) return Future.value(false);
+    if (_corruptState && !allowCorruptRecovery) return Future.value(false);
     // Preserve synchronous read-your-writes while disk operations serialize.
     final generation = ++_writeGeneration;
     _pendingText = text;
     final operation = _writeTail.then((_) async {
       try {
-        if (_corruptState) return false;
+        if (_corruptState && !allowCorruptRecovery) return false;
         final link = ServerLink.instance;
         if (link.available) {
           link.push(text);
+          if (allowCorruptRecovery) _corruptState = false;
+          persistenceFailure.value = null;
           return true;
         }
         final prefs = _prefs;
         if (prefs == null || !await prefs.setString(_key, text)) {
           throw StateError('State write failed');
         }
+        if (allowCorruptRecovery) _corruptState = false;
         persistenceFailure.value = null;
         return true;
       } catch (_) {
@@ -134,6 +151,14 @@ edit(core, '  Map<String, String>? _storing;', '''  Future<bool> persistChecked(
     _saveDebounce = null;
     if (_loading) return Future.value(false);
     return Store.instance.saveChecked(toJson());
+  }
+
+  Future<bool> persistRecoveredChecked() {
+    _dataRev++;
+    _saveDebounce?.cancel();
+    _saveDebounce = null;
+    if (_loading) return Future.value(false);
+    return Store.instance.recoverChecked(toJson());
   }
 
   Map<String, String>? _storing;''')
@@ -160,11 +185,15 @@ edit(backup, "import 'media_store.dart';", """import 'media_store.dart';
 import 'rest_alarm.dart';
 import 'sovereign_backup_bounds.dart';
 import 'sovereign_heart_backup.dart';""")
+edit(backup, 'Future<Uint8List> buildBackupZip() async {', '''Future<Uint8List> buildBackupZip() async => (await buildBackupZipWithFingerprint()).zip;
+
+Future<({Uint8List zip, int fingerprint})> buildBackupZipWithFingerprint() async {''')
 edit(backup, '  return ZipEncoder().encodeBytes(archive);', '''  final sensor = await SovereignHeartBackup.export();
   if (sensor != null) archive.addFile(ArchiveFile.string(heartSnapshotEntry, sensor));
   final zip = ZipEncoder().encodeBytes(archive);
-  if (!isValidBackupZip(zip)) throw const FormatException('Backup validation failed');
-  return zip;''')
+  final verified = decodeBoundedBackup(zip);
+  _validatedState(verified);
+  return (zip: zip, fingerprint: backupContentFingerprint(verified));''')
 p = root / backup
 s = p.read_text(encoding="utf-8")
 start = s.index("bool isValidBackupZip(")
@@ -199,6 +228,7 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
   var stateTouched = false;
   var rollbackOk = true;
   var committed = false;
+  final recoveringCorrupt = Store.instance.isCorrupt;
   final oldAlarm = fit.alarmSound;
   final oldAlarmName = fit.alarmSoundName;
   try {
@@ -210,8 +240,10 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
     if (sensor != null) {
       await SovereignHeartBackup.restore(sensor, validateOnly: true);
     }
-    if (!await fit.persistChecked()) return false;
-    before = jsonDecode(jsonEncode(Store.finite(fit.toJson()))) as Map<String, dynamic>;
+    if (!recoveringCorrupt) {
+      if (!await fit.persistChecked()) return false;
+      before = jsonDecode(jsonEncode(Store.finite(fit.toJson()))) as Map<String, dynamic>;
+    }
     Future<Map<String, String>> stage(String group) async {
       final result = <String, String>{};
       final map = (data[group] as Map?) ?? const {};
@@ -254,7 +286,10 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
       fit.alarmSoundName = null;
       RestAlarm.instance.customSoundPath = null;
     }
-    if (!await fit.persistChecked()) throw StateError('Restore persistence failed');
+    final persisted = recoveringCorrupt
+        ? await fit.persistRecoveredChecked()
+        : await fit.persistChecked();
+    if (!persisted) throw StateError('Restore persistence failed');
     if (sensor != null) await SovereignHeartBackup.restore(sensor, validateOnly: false);
     committed = true;
     // Keep old media and alarms until crash-safe cross-store recovery exists.
@@ -285,7 +320,10 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
 ''' + s[end:]
 # Existing automatic merge retains local Polar data; don't silently replace it.
 s = s.replace("archive = ZipDecoder().decodeBytes(zipBytes);", "archive = decodeBoundedBackup(zipBytes);")
+s = s.replace("    if (jsonFile == null) return null;", "    if (jsonFile == null || jsonFile.name == heartSnapshotEntry) return null;")
 s = s.replace("    incoming = decoded;", "    validateBackupReferences(archive, decoded);\n    incoming = decoded;")
+s = s.replace("  fit.persistNow();", "  if (!await fit.persistChecked()) return null;")
+s = s.replace("  if (fit.tryApplyBackup(out)) return true;", "  if (fit.tryApplyBackup(out) && await fit.persistChecked()) return true;")
 p.write_text(s, encoding="utf-8")
 # The old test explicitly accepted destructive partial restore. Replace its
 # expectation with the safer contract rather than deleting the test.
@@ -310,8 +348,6 @@ edit(app, "child: kIsWeb ? _WebFrame(child: child!) : KeyboardGuard(child: _Butt
 
 auto = "lib/services/auto_backup.dart"
 edit(auto, "import 'package:archive/archive.dart';\n", "")
-edit(auto, "import 'backup_zip.dart';", """import 'backup_zip.dart';
-import 'sovereign_backup_bounds.dart';""")
 edit(auto, '''    fit.persistNow();
     final crc = getCrc32(utf8.encode(jsonEncode(Store.finite(fit.toJson()))));
     if (!force && crc == _lastCrc && lastAt != null) {
@@ -320,10 +356,8 @@ edit(auto, '''    fit.persistNow();
     }
     final zip = await buildBackupZip();
     if (!isValidBackupZip(zip)) return false;''', '''    if (!await fit.persistChecked()) return false;
-    final zip = await buildBackupZip();
-    final archive = decodeBoundedBackup(zip);
-    // Compare content, not ZIP timestamps, and include sensor-only changes.
-    final crc = backupContentFingerprint(archive);
+    // Compare verified backup content (including sensor changes) without double-decoding.
+    final (:zip, fingerprint: crc) = await buildBackupZipWithFingerprint();
     if (!force && crc == _lastCrc && lastAt != null) {
       lastAt = DateTime.now();
       return true;
