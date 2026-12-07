@@ -20,6 +20,11 @@ void main() {
     final c = decodeBoundedBackup(zip({'gymmane.json': '{}', heartSnapshotEntry: 'two'}));
     expect(backupContentFingerprint(a), backupContentFingerprint(b));
     expect(backupContentFingerprint(a), isNot(backupContentFingerprint(c)));
+    final v2a = decodeBoundedBackup(zip({'gymmane.json': '{}', heartSnapshotV2Entry: 'gz-one'}));
+    final v2b = decodeBoundedBackup(zip({heartSnapshotV2Entry: 'gz-one', 'gymmane.json': '{}'}));
+    final v2c = decodeBoundedBackup(zip({'gymmane.json': '{}', heartSnapshotV2Entry: 'gz-two'}));
+    expect(backupContentFingerprint(v2a), backupContentFingerprint(v2b));
+    expect(backupContentFingerprint(v2a), isNot(backupContentFingerprint(v2c)));
   });
 
   test('valid ZIP and media references', () {

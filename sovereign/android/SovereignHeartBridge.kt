@@ -8,7 +8,6 @@ import android.bluetooth.le.*
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import org.json.JSONObject
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
@@ -18,12 +17,18 @@ import android.os.Looper
 import android.os.ParcelUuid
 import android.os.SystemClock
 import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
+import java.io.File
 import java.util.UUID
+import java.util.concurrent.Executors
 
 /** Process-owned BLE engine; an explicit foreground service owns active recordings. */
 @SuppressLint("MissingPermission")
 class SovereignHeartBridge private constructor(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
+    private val dbExec = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "sovereign-heart-db").apply { isDaemon = true }
+    }
     private val adapter get() = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
     private val hrService = uuid("180d")
     private val hrMeasurement = uuid("2a37")
@@ -35,13 +40,16 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var scanner: BluetoothLeScanner? = null
     private var scanning = false
     private var gatt: BluetoothGatt? = null
-    private var state = "idle"
+    private var lastDevice: BluetoothDevice? = null
+    private var reconnectAttempt = 0
+    private val reconnectDelaysMs = longArrayOf(2000L, 4000L, 6000L, 10000L, 15000L, 20000L)
+    @Volatile private var state = "idle"
     private var error = ""
     private var bpm: Int? = null
     private var battery: Int? = null
     private var lastSample = 0L
-    private var recording: Long? = null
-    private var startElapsed = 0L
+    @Volatile private var recording: Long? = null
+    @Volatile private var startElapsed = 0L
     private var count = 0
     private var sum = 0L
     private var peak = 0
@@ -49,8 +57,65 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private val settings = context.getSharedPreferences("sovereign_heart_settings", Context.MODE_PRIVATE)
     private var closed = false
 
+    private data class PendingSample(val sid: Long, val at: Long, val elapsed: Long, val bpm: Int)
+    private val sampleBuffer = mutableListOf<PendingSample>()
+
     init {
-        db.writableDatabase.execSQL("UPDATE sessions SET ended = COALESCE((SELECT MAX(at) FROM samples WHERE sid=sessions.id),started), complete=0 WHERE ended IS NULL")
+        dbExec.execute {
+            runCatching {
+                db.writableDatabase.execSQL(
+                    "UPDATE sessions SET ended = COALESCE((SELECT MAX(at) FROM samples WHERE sid=sessions.id),started), complete=0 WHERE ended IS NULL"
+                )
+            }
+        }
+    }
+
+    /** Executes SQLite work on the single-threaded DB executor and replies on Main. */
+    private fun <T> runDb(
+        result: MethodChannel.Result,
+        errorCode: String = "SENSOR_OPERATION",
+        errorMessage: String? = null,
+        block: () -> T
+    ) {
+        dbExec.execute {
+            try {
+                flushSamplesOnDbThread()
+                val value = block()
+                main.post { result.success(value) }
+            } catch (e: Exception) {
+                main.post { result.error(errorCode, errorMessage ?: e.message ?: "Sensor operation failed", null) }
+            }
+        }
+    }
+
+    private fun flushSamplesOnDbThread() {
+        if (sampleBuffer.isEmpty()) return
+        val batch = sampleBuffer.toList()
+        sampleBuffer.clear()
+        val writable = db.writableDatabase
+        writable.beginTransaction()
+        try {
+            writable.compileStatement("INSERT INTO samples(sid,at,elapsed,bpm) VALUES(?,?,?,?)").use { stmt ->
+                for (s in batch) {
+                    stmt.clearBindings()
+                    stmt.bindLong(1, s.sid)
+                    stmt.bindLong(2, s.at)
+                    stmt.bindLong(3, s.elapsed)
+                    stmt.bindLong(4, s.bpm.toLong())
+                    stmt.executeInsert()
+                }
+            }
+            writable.setTransactionSuccessful()
+        } finally {
+            writable.endTransaction()
+        }
+    }
+
+    private fun cacheFile(path: String): File {
+        val file = File(path).canonicalFile
+        val cacheRoot = context.cacheDir.canonicalFile.path + File.separator
+        require(file.path.startsWith(cacheRoot)) { "Snapshot path must reside in app cache" }
+        return file
     }
 
     fun attach(activity: Activity, channel: MethodChannel) {
@@ -66,7 +131,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     "scan" -> { scan(); result.success(null) }
                     "connect" -> { connect(call.argument<String>("id") ?: ""); result.success(null) }
                     "disconnect" -> { disconnect(); result.success(null) }
-                    "start" -> { start(); result.success(null) }
+                    "start" -> startAsync(result)
                     "stop" -> { finish(); result.success(null) }
                     "setAutoWorkout" -> {
                         check(settings.edit().putBoolean("autoWorkout", call.argument<Boolean>("value") == true).commit())
@@ -93,56 +158,76 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                             require(kind in setOf("workout_start","workout_end","set_done","set_undo","pause","resume","exercise","set_rpe","symptoms","rest_start","rest_end"))
                             val payload = JSONObject(args).toString()
                             require(payload.length <= 16000)
-                            db.writableDatabase.insertOrThrow("events", null, ContentValues().apply {
-                                put("sid", id); put("at", System.currentTimeMillis())
-                                put("elapsed", SystemClock.elapsedRealtime() - startElapsed)
-                                put("kind", kind); put("payload", payload)
-                                put("workout_key", args["workoutKey"] as? String ?: "")
-                            })
+                            val nowMs = System.currentTimeMillis()
+                            val elapsedMs = SystemClock.elapsedRealtime() - startElapsed
+                            val workoutKey = args["workoutKey"] as? String ?: ""
+                            runDb(result) {
+                                db.writableDatabase.insertOrThrow("events", null, ContentValues().apply {
+                                    put("sid", id); put("at", nowMs)
+                                    put("elapsed", elapsedMs)
+                                    put("kind", kind); put("payload", payload)
+                                    put("workout_key", workoutKey)
+                                })
+                                id
+                            }
+                        } else {
+                            result.success(null)
                         }
-                        result.success(id.takeIf { it == expected })
                     }
                     "finishWorkout" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
                         val complete = call.argument<Boolean>("complete") == true
+                        val key = call.argument<String>("key") ?: ""
                         if (recording == id) finish(complete)
-                        result.success(workoutSummary(id, call.argument<String>("key") ?: ""))
+                        runDb(result) { workoutSummary(id, key) }
                     }
                     "setWindow" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
-                        result.success(setWindow(id, call.argument<String>("key") ?: ""))
+                        val key = call.argument<String>("key") ?: ""
+                        runDb(result) { setWindow(id, key) }
                     }
                     "events" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
-                        result.success(events(id))
+                        runDb(result) { events(id) }
                     }
-                    "history" -> result.success(history())
+                    "history" -> {
+                        val limit = (call.argument<Number>("limit")?.toInt() ?: 200).coerceIn(1, 1000)
+                        val offset = (call.argument<Number>("offset")?.toInt() ?: 0).coerceAtLeast(0)
+                        runDb(result) { history(limit, offset) }
+                    }
                     "delete" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
                         check(id != recording)
-                        db.writableDatabase.delete("sessions", "id=?", arrayOf(id.toString()))
-                        result.success(null)
+                        runDb(result) {
+                            db.writableDatabase.delete("sessions", "id=?", arrayOf(id.toString()))
+                            null
+                        }
                     }
                     "csv" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
-                        result.success(csv(id))
+                        runDb(result) { csv(id) }
                     }
                     "checkin" -> {
                         val sleep = call.argument<Number>("sleep")?.toDouble() ?: error("Missing sleep")
                         val energy = call.argument<Number>("energy")?.toInt() ?: error("Missing energy")
                         val resting = call.argument<Number>("resting")?.toInt()
                         require(sleep in 0.0..24.0 && energy in 1..5 && (resting == null || resting in 20..250))
-                        db.writableDatabase.insertOrThrow("checkins", null, ContentValues().apply {
-                            put("at", System.currentTimeMillis()); put("sleep", sleep); put("energy", energy)
-                            if (resting != null) put("resting", resting)
-                        })
-                        result.success(null)
+                        val nowMs = System.currentTimeMillis()
+                        runDb(result) {
+                            db.writableDatabase.insertOrThrow("checkins", null, ContentValues().apply {
+                                put("at", nowMs); put("sleep", sleep); put("energy", energy)
+                                if (resting != null) put("resting", resting)
+                            })
+                            null
+                        }
                     }
-                    "checkins" -> result.success(checkins())
+                    "checkins" -> runDb(result) { checkins() }
                     "deleteCheckin" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
-                        db.writableDatabase.delete("checkins", "id=?", arrayOf(id.toString()))
-                        result.success(null)
+                        runDb(result) {
+                            db.writableDatabase.delete("checkins", "id=?", arrayOf(id.toString()))
+                            null
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -160,7 +245,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private fun status(): Map<String, Any?> = mapOf(
         "supported" to (Build.VERSION.SDK_INT >= 31 && adapter != null),
         "permission" to allowed(), "enabled" to (allowed() && adapter?.isEnabled == true),
-        "state" to state, "error" to error,
+        "state" to state, "reconnecting" to (state == "reconnecting"), "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
         "battery" to battery,
         "autoWorkout" to settings.getBoolean("autoWorkout", false),
@@ -188,7 +273,54 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     private val scanTimeout = Runnable { stopScan(); if (state == "scanning") state = "idle" }
-    private val connectTimeout = Runnable { if (state == "connecting") { disconnect(); error = "Connection timed out" } }
+    private val connectTimeout = Runnable {
+        if (state == "connecting") {
+            disconnect(); error = "Connection timed out"
+        } else if (state == "reconnecting") {
+            closeGattOnly()
+            scheduleReconnect("Reconnect attempt timed out")
+        }
+    }
+    private val reconnectTask = Runnable { attemptReconnect() }
+
+    private fun closeGattOnly() {
+        main.removeCallbacks(connectTimeout)
+        val old = gatt; gatt = null
+        runCatching { old?.disconnect() }
+        runCatching { old?.close() }
+        bpm = null
+    }
+
+    private fun scheduleReconnect(message: String) {
+        main.removeCallbacks(reconnectTask)
+        val device = lastDevice
+        if (recording == null || device == null || !allowed() || adapter?.isEnabled != true ||
+            reconnectAttempt >= reconnectDelaysMs.size) {
+            disconnect()
+            error = message
+            return
+        }
+        val delayMs = reconnectDelaysMs[reconnectAttempt++]
+        state = "reconnecting"
+        error = "$message · reconnecting (${reconnectAttempt}/${reconnectDelaysMs.size})"
+        main.postDelayed(reconnectTask, delayMs)
+    }
+
+    private fun attemptReconnect() {
+        val device = lastDevice
+        if (recording == null || device == null || !allowed() || adapter?.isEnabled != true) {
+            disconnect()
+            return
+        }
+        closeGattOnly()
+        state = "reconnecting"
+        gatt = device.connectGatt(context, false, listener, BluetoothDevice.TRANSPORT_LE)
+        if (gatt == null) {
+            scheduleReconnect("Reconnect unavailable")
+            return
+        }
+        main.postDelayed(connectTimeout, 12000)
+    }
 
     private fun scan() {
         check(allowed()) { "Nearby devices permission required (Android 12+)" }
@@ -214,6 +346,8 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         check(allowed()) { "Nearby devices permission required" }
         val device = devices[id] ?: error("Scan and select a device first")
         disconnect()
+        lastDevice = device
+        reconnectAttempt = 0
         error = ""; state = "connecting"
         gatt = device.connectGatt(context, false, listener, BluetoothDevice.TRANSPORT_LE)
         if (gatt == null) { state = "idle"; error("Connection unavailable") }
@@ -222,12 +356,11 @@ class SovereignHeartBridge private constructor(private val context: Context) {
 
     private fun disconnect() {
         stopScan()
-        main.removeCallbacks(connectTimeout)
+        main.removeCallbacks(reconnectTask)
+        reconnectAttempt = 0
         finish(complete = false)
-        val old = gatt; gatt = null
-        runCatching { old?.disconnect() }
-        runCatching { old?.close() }
-        bpm = null; battery = null; state = "idle"
+        closeGattOnly()
+        battery = null; state = "idle"
     }
 
     fun pause() { if (recording == null && scanning) { stopScan(); state = "idle" } }
@@ -237,7 +370,14 @@ class SovereignHeartBridge private constructor(private val context: Context) {
 
     private fun fail(g: BluetoothGatt, message: String) {
         if (gatt !== g) return
-        disconnect(); error = message
+        closeGattOnly()
+        if (recording != null) {
+            scheduleReconnect(message)
+        } else {
+            battery = null
+            state = "idle"
+            error = message
+        }
     }
 
     private val listener = object : BluetoothGattCallback() {
@@ -277,7 +417,11 @@ class SovereignHeartBridge private constructor(private val context: Context) {
             main.post {
                 if (gatt !== g || descriptor.uuid != cccd) return@post
                 if (status == BluetoothGatt.GATT_SUCCESS) {
-                    main.removeCallbacks(connectTimeout); state = "connected"
+                    main.removeCallbacks(connectTimeout)
+                    main.removeCallbacks(reconnectTask)
+                    reconnectAttempt = 0
+                    error = ""
+                    state = "connected"
                     // Battery is optional; do not fail an otherwise working heart-rate link.
                     g.getService(batteryService)?.getCharacteristic(batteryLevel)?.let { ch ->
                         runCatching { g.readCharacteristic(ch) }
@@ -322,41 +466,79 @@ class SovereignHeartBridge private constructor(private val context: Context) {
             if (gatt !== g || closed || state != "connected") return@post
             bpm = hr; lastSample = SystemClock.elapsedRealtime()
             val id = recording ?: return@post
-            try {
-                val elapsed = lastSample - startElapsed
-                if (elapsed > 6 * 3600_000L || count >= 100000) { finish(); return@post }
-                db.writableDatabase.insertOrThrow("samples", null, ContentValues().apply {
-                    put("sid", id); put("at", System.currentTimeMillis()); put("elapsed", elapsed); put("bpm", hr)
-                })
-                count++; sum += hr; peak = maxOf(peak, hr)
-            } catch (_: Exception) { error = "Recording storage failed"; finish(complete = false) }
+            val elapsed = lastSample - startElapsed
+            if (elapsed > 6 * 3600_000L || count >= 100000) { finish(); return@post }
+            val nowMs = System.currentTimeMillis()
+            count++; sum += hr; peak = maxOf(peak, hr)
+            val sample = PendingSample(id, nowMs, elapsed, hr)
+            dbExec.execute {
+                try {
+                    sampleBuffer.add(sample)
+                    if (sampleBuffer.size >= 5) flushSamplesOnDbThread()
+                } catch (_: Exception) {
+                    sampleBuffer.clear()
+                    main.post { error = "Recording storage failed"; finish(complete = false) }
+                }
+            }
         }
     }
 
-    private fun start() {
+    private fun startAsync(result: MethodChannel.Result) {
         check(state == "connected" && recording == null) { "Connect sensor first" }
         val now = System.currentTimeMillis()
-        recording = db.writableDatabase.insertOrThrow("sessions", null, ContentValues().apply { put("started", now) })
-        startElapsed = SystemClock.elapsedRealtime(); count = 0; sum = 0; peak = 0
-        try {
-            context.startForegroundService(Intent(context, SovereignHeartService::class.java))
-        } catch (e: Exception) { finish(complete = false); throw e }
+        dbExec.execute {
+            try {
+                val id = db.writableDatabase.insertOrThrow("sessions", null, ContentValues().apply { put("started", now) })
+                main.post {
+                    if (state != "connected" || recording != null) {
+                        dbExec.execute {
+                            runCatching {
+                                db.writableDatabase.update("sessions", ContentValues().apply {
+                                    put("ended", System.currentTimeMillis()); put("complete", 0)
+                                }, "id=?", arrayOf(id.toString()))
+                            }
+                        }
+                        result.error("SENSOR_OPERATION", "Sensor disconnected before start", null)
+                        return@post
+                    }
+                    recording = id
+                    startElapsed = SystemClock.elapsedRealtime(); count = 0; sum = 0; peak = 0
+                    try {
+                        context.startForegroundService(Intent(context, SovereignHeartService::class.java))
+                        result.success(null)
+                    } catch (e: Exception) {
+                        finish(complete = false)
+                        result.error("SENSOR_OPERATION", e.message ?: "Foreground service failed", null)
+                    }
+                }
+            } catch (e: Exception) {
+                main.post { result.error("SENSOR_OPERATION", e.message ?: "Could not start recording", null) }
+            }
+        }
     }
 
     private fun finish(complete: Boolean = true) {
+        main.removeCallbacks(reconnectTask)
         val id = recording ?: return
         recording = null
-        runCatching {
-            db.writableDatabase.update("sessions", ContentValues().apply {
-                put("ended", System.currentTimeMillis()); put("complete", if (complete) 1 else 0)
-            }, "id=?", arrayOf(id.toString()))
-        }.onFailure { error = "Could not finalize recording" }
+        val endedAt = System.currentTimeMillis()
+        dbExec.execute {
+            runCatching {
+                flushSamplesOnDbThread()
+                db.writableDatabase.update("sessions", ContentValues().apply {
+                    put("ended", endedAt); put("complete", if (complete) 1 else 0)
+                }, "id=?", arrayOf(id.toString()))
+            }.onFailure { main.post { error = "Could not finalize recording" } }
+        }
         context.stopService(Intent(context, SovereignHeartService::class.java))
     }
 
-    private fun history(): List<Map<String, Any?>> {
+    private fun history(limit: Int = 200, offset: Int = 0): List<Map<String, Any?>> {
         val rows = mutableListOf<Map<String, Any?>>()
-        db.readableDatabase.rawQuery("SELECT s.id,s.started,s.ended,s.complete,COUNT(p.id),AVG(p.bpm),MAX(p.bpm) FROM sessions s LEFT JOIN samples p ON p.sid=s.id WHERE s.ended IS NOT NULL GROUP BY s.id ORDER BY s.started DESC LIMIT 200", null).use { c ->
+        db.readableDatabase.rawQuery(
+            "SELECT s.id,s.started,s.ended,s.complete,COUNT(p.id),AVG(p.bpm),MAX(p.bpm) FROM sessions s LEFT JOIN samples p ON p.sid=s.id WHERE s.ended IS NOT NULL GROUP BY s.id ORDER BY s.started DESC LIMIT ? OFFSET ?",
+            arrayOf(limit.toString(), offset.toString())
+        ).use { c ->
             while (c.moveToNext()) rows.add(mapOf("id" to c.getLong(0), "started" to c.getLong(1),
                 "ended" to c.getLong(2), "complete" to (c.getInt(3)==1), "count" to c.getInt(4),
                 "avg" to if (c.isNull(5)) null else c.getDouble(5), "max" to if (c.isNull(6)) null else c.getInt(6)))
@@ -450,22 +632,31 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         }
     }
 
-    private class HeartDb(context: Context) : SQLiteOpenHelper(context, "sovereign-heart.db", null, 2) {
-        override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true) }
+    private class HeartDb(context: Context) : SQLiteOpenHelper(context, "sovereign-heart.db", null, 3) {
+        override fun onConfigure(db: SQLiteDatabase) {
+            db.setForeignKeyConstraintsEnabled(true)
+            db.enableWriteAheadLogging()
+        }
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE sessions(id INTEGER PRIMARY KEY, started INTEGER NOT NULL, ended INTEGER, complete INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("CREATE TABLE samples(id INTEGER PRIMARY KEY, sid INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, at INTEGER NOT NULL, elapsed INTEGER NOT NULL, bpm INTEGER NOT NULL CHECK(bpm BETWEEN 20 AND 250))")
             db.execSQL("CREATE INDEX samples_sid ON samples(sid)")
             db.execSQL("CREATE TABLE checkins(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, sleep REAL NOT NULL, energy INTEGER NOT NULL, resting INTEGER)")
             createEvents(db)
+            createV3Indexes(db)
         }
         private fun createEvents(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE events(id INTEGER PRIMARY KEY, sid INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, at INTEGER NOT NULL, elapsed INTEGER NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, workout_key TEXT NOT NULL DEFAULT '')")
             db.execSQL("CREATE INDEX events_sid ON events(sid)")
         }
+        private fun createV3Indexes(db: SQLiteDatabase) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS samples_sid_elapsed ON samples(sid, elapsed)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS events_sid_key ON events(sid, workout_key)")
+        }
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            if (oldVersion == 1 && newVersion == 2) createEvents(db)
-            else error("Unsupported sensor database migration")
+            if (oldVersion < 1 || newVersion > 3) error("Unsupported sensor database migration")
+            if (oldVersion < 2) createEvents(db)
+            if (oldVersion < 3) createV3Indexes(db)
         }
     }
 }

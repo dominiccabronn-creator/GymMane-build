@@ -27,22 +27,40 @@ copy("flutter/sovereign_backup_bounds_test.dart", "test/sovereign_backup_bounds_
 copy("flutter/sovereign_heart_backup.dart", "lib/services/sovereign_heart_backup.dart")
 
 edit(native + "SovereignHeartBridge.kt",
-     '                    "history" -> result.success(history())',
+     '                    "history" -> {',
      '''                    "backupSnapshot", "validateSnapshot", "restoreSnapshot" -> {
                         check(recording == null) { "Stop sensor recording before backup or restore" }
-                        try {
-                            if (call.method == "backupSnapshot") {
-                                result.success(HeartSnapshot.export(db.writableDatabase))
-                            } else {
-                                val snapshot = call.argument<String>("snapshot") ?: error("Missing snapshot")
-                                HeartSnapshot.restore(db.writableDatabase, snapshot, call.method == "validateSnapshot")
-                                result.success(null)
+                        if (call.method == "backupSnapshot") {
+                            runDb(result, "SENSOR_BACKUP", "Sensor snapshot operation failed") {
+                                HeartSnapshot.export(db.writableDatabase)
                             }
-                        } catch (_: Exception) {
-                            result.error("SENSOR_BACKUP", "Sensor snapshot operation failed", null)
+                        } else {
+                            val snapshot = call.argument<String>("snapshot") ?: error("Missing snapshot")
+                            val validateOnly = call.method == "validateSnapshot"
+                            runDb(result, "SENSOR_BACKUP", "Sensor snapshot operation failed") {
+                                HeartSnapshot.restore(db.writableDatabase, snapshot, validateOnly)
+                                null
+                            }
                         }
                     }
-                    "history" -> result.success(history())''')
+                    "backupSnapshotFile", "validateSnapshotFile", "restoreSnapshotFile" -> {
+                        check(recording == null) { "Stop sensor recording before backup or restore" }
+                        val path = call.argument<String>("path") ?: error("Missing snapshot path")
+                        val file = cacheFile(path)
+                        if (call.method == "backupSnapshotFile") {
+                            runDb(result, "SENSOR_BACKUP", "Sensor snapshot operation failed") {
+                                HeartSnapshot.exportFile(db.writableDatabase, file)
+                                null
+                            }
+                        } else {
+                            val validateOnly = call.method == "validateSnapshotFile"
+                            runDb(result, "SENSOR_BACKUP", "Sensor snapshot operation failed") {
+                                HeartSnapshot.restoreFile(db.writableDatabase, file, validateOnly)
+                                null
+                            }
+                        }
+                    }
+                    "history" -> {''')
 
 store = "lib/services/local_store.dart"
 edit(store, '  SharedPreferences? _prefs;', '''  SharedPreferences? _prefs;
@@ -188,8 +206,10 @@ import 'sovereign_heart_backup.dart';""")
 edit(backup, 'Future<Uint8List> buildBackupZip() async {', '''Future<Uint8List> buildBackupZip() async => (await buildBackupZipWithFingerprint()).zip;
 
 Future<({Uint8List zip, int fingerprint})> buildBackupZipWithFingerprint() async {''')
-edit(backup, '  return ZipEncoder().encodeBytes(archive);', '''  final sensor = await SovereignHeartBackup.export();
-  if (sensor != null) archive.addFile(ArchiveFile.string(heartSnapshotEntry, sensor));
+edit(backup, '  return ZipEncoder().encodeBytes(archive);', '''  final sensorBytes = await SovereignHeartBackup.exportBytes();
+  if (sensorBytes != null) {
+    archive.addFile(ArchiveFile.noCompress(heartSnapshotV2Entry, sensorBytes.length, sensorBytes));
+  }
   final zip = ZipEncoder().encodeBytes(archive);
   final verified = decodeBoundedBackup(zip);
   _validatedState(verified);
@@ -234,11 +254,15 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
   try {
     final archive = decodeBoundedBackup(zipBytes);
     final data = _validatedState(archive);
-    final snapshot = archive.findFile(heartSnapshotEntry);
-    final String? sensor = snapshot == null ? null :
-        utf8.decode(snapshot.readBytes() ?? const []);
-    if (sensor != null) {
-      await SovereignHeartBackup.restore(sensor, validateOnly: true);
+    final snapshotV2 = archive.findFile(heartSnapshotV2Entry);
+    final Uint8List? sensorV2 = snapshotV2?.readBytes();
+    final snapshotV1 = sensorV2 == null ? archive.findFile(heartSnapshotEntry) : null;
+    final String? sensorV1 = snapshotV1 == null ? null :
+        utf8.decode(snapshotV1.readBytes() ?? const []);
+    if (sensorV2 != null) {
+      await SovereignHeartBackup.restoreBytes(sensorV2, validateOnly: true);
+    } else if (sensorV1 != null) {
+      await SovereignHeartBackup.restore(sensorV1, validateOnly: true);
     }
     if (!recoveringCorrupt) {
       if (!await fit.persistChecked()) return false;
@@ -290,7 +314,11 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
         ? await fit.persistRecoveredChecked()
         : await fit.persistChecked();
     if (!persisted) throw StateError('Restore persistence failed');
-    if (sensor != null) await SovereignHeartBackup.restore(sensor, validateOnly: false);
+    if (sensorV2 != null) {
+      await SovereignHeartBackup.restoreBytes(sensorV2, validateOnly: false);
+    } else if (sensorV1 != null) {
+      await SovereignHeartBackup.restore(sensorV1, validateOnly: false);
+    }
     committed = true;
     // Keep old media and alarms until crash-safe cross-store recovery exists.
     return true;
