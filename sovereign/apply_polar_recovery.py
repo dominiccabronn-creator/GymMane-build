@@ -15,7 +15,8 @@ shutil.copyfile(source / "android/ObservedRecovery.kt", root / (native + "Observ
 bridge = native + "SovereignHeartBridge.kt"
 replace(bridge, '                    "events" -> {', '''                    "recoveryWindow" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
-                        result.success(recoveryWindow(id, call.argument<String>("key") ?: ""))
+                        val key = call.argument<String>("key") ?: ""
+                        runDb(result) { recoveryWindow(id, key) }
                     }
                     "events" -> {''')
 replace(bridge, "    private fun events(id: Long): String {", '''    private fun recoveryWindow(id: Long, key: String): Map<String, Any?>? {

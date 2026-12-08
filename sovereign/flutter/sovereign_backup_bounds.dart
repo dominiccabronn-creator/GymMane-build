@@ -9,6 +9,7 @@ import 'package:archive/archive.dart';
 const backupByteLimit = 128 * 1024 * 1024;
 const backupEntryLimit = 4096;
 const heartSnapshotEntry = 'sovereign-heart-v1.json';
+const heartSnapshotV2Entry = 'sovereign-heart-v2.ndjson.gz';
 
 class _BoundedSink implements Sink<List<int>> {
   _BoundedSink(this.limit);

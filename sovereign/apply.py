@@ -72,6 +72,7 @@ copy("flutter/heart_coach.dart", "lib/services/heart_coach.dart")
 copy("flutter/sovereign_workout_link.dart", "lib/services/sovereign_workout_link.dart")
 copy("flutter/sovereign_workout_panel.dart", "lib/screens/sovereign_workout_panel.dart")
 copy("flutter/heart_coach_test.dart", "test/heart_coach_test.dart")
+copy("flutter/sovereign_workout_link_test.dart", "test/sovereign_workout_link_test.dart")
 
 # Hook the actual training state machine. Historical/manual sessions are not recorded.
 fit = "lib/state/fit_state.dart"
