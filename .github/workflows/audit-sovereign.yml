@@ -97,6 +97,10 @@ jobs:
           java -jar "$RUNNER_TEMP/bounded-text-test.jar" | tee output/native-import-test.txt
           kotlinc android/app/src/main/kotlin/com/gymmane/app/ObservedRecovery.kt ../builder/sovereign/tests/ObservedRecoveryTest.kt -include-runtime -d "$RUNNER_TEMP/recovery-test.jar"
           java -jar "$RUNNER_TEMP/recovery-test.jar" | tee output/native-recovery-test.txt
+          if [[ -f android/app/src/main/kotlin/com/gymmane/app/HeartSnapshotCodec.kt ]]; then
+            kotlinc android/app/src/main/kotlin/com/gymmane/app/HeartSnapshotCodec.kt ../builder/sovereign/tests/HeartSnapshotCodecTest.kt -include-runtime -d "$RUNNER_TEMP/heart-codec-test.jar"
+            java -jar "$RUNNER_TEMP/heart-codec-test.jar" | tee output/native-heart-codec-test.txt
+          fi
 
       - name: Resolve locked dependencies
         id: deps
@@ -131,7 +135,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p output
-          flutter test test/sovereign_backup_bounds_test.dart test/sovereign_persistence_test.dart test/backup_zip_test.dart test/backup_roundtrip_test.dart test/backup_complete_test.dart --machine | tee output/data-sovereignty-tests.jsonl
+          flutter test test/sovereign_backup_bounds_test.dart test/sovereign_persistence_test.dart test/sovereign_restore_journal_test.dart test/backup_zip_test.dart test/backup_roundtrip_test.dart test/backup_complete_test.dart --machine | tee output/data-sovereignty-tests.jsonl
 
       # The pinned upstream commits wrapper properties, not the wrapper executable.
       # Use the same distribution version explicitly, without flutter build apk.
