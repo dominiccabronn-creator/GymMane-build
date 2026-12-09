@@ -21,10 +21,13 @@ def copy(path, target):
     shutil.copyfile(source / path, dst)
 
 native = "android/app/src/main/kotlin/com/gymmane/app/"
+copy("android/HeartSnapshotCodec.kt", native + "HeartSnapshotCodec.kt")
 copy("android/HeartSnapshot.kt", native + "HeartSnapshot.kt")
 copy("flutter/sovereign_backup_bounds.dart", "lib/services/sovereign_backup_bounds.dart")
 copy("flutter/sovereign_backup_bounds_test.dart", "test/sovereign_backup_bounds_test.dart")
 copy("flutter/sovereign_heart_backup.dart", "lib/services/sovereign_heart_backup.dart")
+copy("flutter/sovereign_restore_journal.dart", "lib/services/sovereign_restore_journal.dart")
+copy("flutter/sovereign_restore_journal_test.dart", "test/sovereign_restore_journal_test.dart")
 
 edit(native + "SovereignHeartBridge.kt",
      '                    "history" -> {',
@@ -202,7 +205,8 @@ backup = "lib/services/backup_zip.dart"
 edit(backup, "import 'media_store.dart';", """import 'media_store.dart';
 import 'rest_alarm.dart';
 import 'sovereign_backup_bounds.dart';
-import 'sovereign_heart_backup.dart';""")
+import 'sovereign_heart_backup.dart';
+import 'sovereign_restore_journal.dart';""")
 edit(backup, 'Future<Uint8List> buildBackupZip() async {', '''Future<Uint8List> buildBackupZip() async => (await buildBackupZipWithFingerprint()).zip;
 
 Future<({Uint8List zip, int fingerprint})> buildBackupZipWithFingerprint() async {''')
@@ -299,6 +303,11 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
       alarmBase = null;
     }
 
+    final hasSensor = sensorV2 != null || sensorV1 != null;
+    if (hasSensor && !await SovereignRestoreJournal.prepare(sensorV2: sensorV2, sensorV1: sensorV1)) {
+      throw StateError('Restore journal prepare failed');
+    }
+
     stateTouched = true;
     if (!fit.tryApplyBackup(data, restoredMedia: media, restoredNoteMedia: notes,
         restoredShots: shots, restoredMoments: moments, restoredFoods: foods,
@@ -314,13 +323,17 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
         ? await fit.persistRecoveredChecked()
         : await fit.persistChecked();
     if (!persisted) throw StateError('Restore persistence failed');
+    if (hasSensor) {
+      await SovereignRestoreJournal.markStateCommitted();
+    }
     if (sensorV2 != null) {
       await SovereignHeartBackup.restoreBytes(sensorV2, validateOnly: false);
     } else if (sensorV1 != null) {
       await SovereignHeartBackup.restore(sensorV1, validateOnly: false);
     }
+    if (hasSensor) await SovereignRestoreJournal.clear();
     committed = true;
-    // Keep old media and alarms until crash-safe cross-store recovery exists.
+    // Keep old media and alarms until full garbage-collection policy is validated.
     return true;
   } catch (_) {
     if (stateTouched && before != null) {
@@ -334,6 +347,7 @@ Future<bool> restoreBackupZip(Uint8List zipBytes) async {
         rollbackOk = false;
       }
     }
+    if (rollbackOk) await SovereignRestoreJournal.clear();
     return false;
   } finally {
     if (!committed && rollbackOk) {
@@ -364,15 +378,61 @@ edit(test, '''    fit.resetAllData();
     expect(fit.timeline, hasLength(1));''')
 
 app = "lib/app/gymmane_app.dart"
-edit(app, "import '../state/fit_state.dart';", """import '../state/fit_state.dart';
+edit(app, "import '../state/fit_state.dart';", """import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import '../state/fit_state.dart';
+import '../services/backup_zip.dart';
 import '../services/local_store.dart';
 import '../widgets/sovereign_persistence_notice.dart';""")
 copy("flutter/sovereign_persistence_notice.dart", "lib/widgets/sovereign_persistence_notice.dart")
+edit(app, "  void _watch() {", """  Future<bool> _pickAndRestoreBackup() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['zip'],
+        withData: true,
+      );
+      if (result == null) return false;
+      final picked = result.files.single;
+      final bytes = picked.bytes ?? (picked.path == null ? null : await File(picked.path!).readAsBytes());
+      if (bytes == null || !looksLikeZip(bytes)) return false;
+      return await restoreBackupZip(bytes);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _watch() {""")
 edit(app, "child: kIsWeb ? _WebFrame(child: child!) : KeyboardGuard(child: _ButtonNavScrim(child: child!)),",
      """child: SovereignPersistenceNotice(
               failure: Store.instance.persistenceFailure,
+              onRestore: kIsWeb ? null : _pickAndRestoreBackup,
               child: kIsWeb ? _WebFrame(child: child!) : KeyboardGuard(child: _ButtonNavScrim(child: child!)),
             ),""")
+
+main_dart = "lib/main.dart"
+edit(main_dart, "import 'services/local_store.dart';", """import 'services/local_store.dart';
+import 'services/sovereign_restore_journal.dart';""")
+edit(main_dart, "  fit.loadFromStore();", """  fit.loadFromStore();
+  await SovereignRestoreJournal.replayIfPending();
+  unawaited(SovereignRestoreJournal.sweepStaleTempFiles());""")
+
+settings = "lib/screens/settings_screen.dart"
+edit(settings, """  Future<void> _exportBackup(BuildContext context) async {
+    final stamp = DateTime.now().toIso8601String().split('T').first;
+    final zip = await buildBackupZip();
+    if (!context.mounted) return;
+    await shareFile('gymmane-backup-$stamp.zip', zip, mime: 'application/zip', subject: 'GymMane backup');
+  }""", """  Future<void> _exportBackup(BuildContext context) async {
+    try {
+      final stamp = DateTime.now().toIso8601String().split('T').first;
+      final zip = await buildBackupZip();
+      if (!context.mounted) return;
+      await shareFile('gymmane-backup-$stamp.zip', zip, mime: 'application/zip', subject: 'GymMane backup');
+    } catch (_) {
+      if (context.mounted) _snack(context, t.backupFailed);
+    }
+  }""")
 
 auto = "lib/services/auto_backup.dart"
 edit(auto, "import 'package:archive/archive.dart';\n", "")
