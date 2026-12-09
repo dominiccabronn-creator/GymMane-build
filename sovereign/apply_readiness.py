@@ -78,3 +78,14 @@ replace(screen, "          const SizedBox(height: 12),", """          const Size
           ),""")
 replace(screen, "    final insight = TrainingIntelligence.evaluate", "    final readiness = fit.readinessFor(DateTime.now());\n    final insight = TrainingIntelligence.evaluate")
 replace(screen, "recovered: _recovered, symptoms: _symptoms);", "recovered: _recovered && readiness?.cautious != true,\n        symptoms: _symptoms || readiness?.symptoms == true);")
+panel = "lib/screens/sovereign_workout_panel.dart"
+replace(panel, "    final action = HeartCoach.assess(symptoms: _symptoms,", """    final todayReadiness = fit.readinessFor(DateTime.now());
+    final action = HeartCoach.assess(symptoms: _symptoms || todayReadiness?.symptoms == true,""")
+replace(panel, "          if (!active)\n", """          if (todayReadiness?.cautious == true)
+            Text(
+              Localizations.localeOf(context).languageCode == 'ro'
+                  ? 'Evaluare zilnică: precauție raportată astăzi (auto-raport, neclinic).'
+                  : 'Daily check-in: caution reported today (self-report, non-clinical).',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          if (!active)\n""")

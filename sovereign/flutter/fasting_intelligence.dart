@@ -25,12 +25,12 @@ class FastScheduleDay {
 }
 
 class FastingIntelligence {
-  /// Old entries are frequently stamped at noon when only the day is known.
-  /// Do not use these as evidence of actual meal timing.
+  /// Old entries without explicitTime are frequently stamped at noon when only
+  /// the day is known. Accept entries with explicitTime even at 12:00:00.
   static bool timedCaloric(FoodEntry e, DateTime now) {
     final local = e.at.toLocal();
-    return !e.at.isAfter(now) && e.total.kcal.isFinite && e.total.kcal > 0 &&
-      !(local.hour == 12 && local.minute == 0 && local.second == 0);
+    final hasClock = e.explicitTime || !(local.hour == 12 && local.minute == 0 && local.second == 0);
+    return !e.at.isAfter(now) && e.total.kcal.isFinite && e.total.kcal > 0 && hasClock;
   }
   static FoodEntry? latestMeal(Iterable<FoodEntry> entries, DateTime now) {
     final valid = entries.where((e) => timedCaloric(e, now) &&

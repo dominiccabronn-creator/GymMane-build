@@ -12,6 +12,9 @@ void main() {
       meal('future',now.add(const Duration(hours:1)),100),meal('water',now,0)];
     expect(FastingIntelligence.latestMeal(foods,now)?.id,'valid');
     expect(FastingIntelligence.firstMealDuring(foods,now.subtract(const Duration(hours:3)),now)?.id,'valid');
+    final explicitNoon=FoodEntry(id:'explicitNoon',at:DateTime(2026,12,6,12),meal:Meal.lunch,name:'Lunch',per:const Macros(kcal:500),explicitTime:true);
+    expect(FastingIntelligence.timedCaloric(explicitNoon,now),isTrue);
+    expect(FoodEntry.fromJson(explicitNoon.toJson()).explicitTime,isTrue);
   });
   test('schedule validates and history describes recorded durations', () {
     expect(FastScheduleDay.fromJson({'day':8,'minute':0,'hours':16}),isNull);
