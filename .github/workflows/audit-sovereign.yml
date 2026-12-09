@@ -2,13 +2,13 @@ name: Sovereign final audit (unsigned tests only)
 
 on:
   push:
-    branches: [audit/final-comprehensive, feature/sovereign-data-sovereignty, 'fix/**']
+    branches: [audit/final-comprehensive, feature/sovereign-data-sovereignty]
   pull_request:
     branches: [audit/final-comprehensive]
   workflow_dispatch:
 
 concurrency:
-  group: sovereign-final-audit-${{ github.ref }}
+  group: sovereign-final-audit-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
