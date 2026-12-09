@@ -69,12 +69,55 @@ replace(link, "  static Future<Map<dynamic, dynamic>?> setWindow(WorkoutSession 
   }
 
   static Future<Map<dynamic, dynamic>?> setWindow(WorkoutSession s) async {""")
+for src, dst in [
+    ("flutter/smart_rest_advisor.dart", "lib/services/smart_rest_advisor.dart"),
+    ("flutter/smart_rest_advisor_test.dart", "test/smart_rest_advisor_test.dart"),
+]:
+    assert not (root / dst).exists()
+    shutil.copyfile(source / src, root / dst)
+
 panel = "lib/screens/sovereign_workout_panel.dart"
+replace(panel, "import '../services/heart_coach.dart';", "import '../services/heart_coach.dart';\nimport '../services/smart_rest_advisor.dart';")
 replace(panel, "  Map<dynamic, dynamic>? _window;", "  Map<dynamic, dynamic>? _window;\n  Map<dynamic, dynamic>? _recovery;")
 replace(panel, "      _window = null;", "      _window = null;\n      _recovery = null;")
 replace(panel, "      final window = await SovereignWorkoutLink.setWindow(widget.session);", "      final window = await SovereignWorkoutLink.setWindow(widget.session);\n      final recovery = await SovereignWorkoutLink.recoveryWindow(widget.session);")
 replace(panel, "        _window = window;", "        _window = window;\n        _recovery = recovery;")
 replace(panel, "        if (bpm == null) const Text(SovereignCopy.missingSignal),", """        if (bpm == null) const Text(SovereignCopy.missingSignal),
+            Builder(builder: (ctx) {
+              final restSec = s.restRemaining;
+              final drop = _recovery?['drop'] is num ? (_recovery!['drop'] as num).round() : null;
+              final smart = SmartRestAdvisor.assess(
+                restRemainingSec: restSec,
+                signalValid: active && bpm != null,
+                bpm: bpm,
+                personalCeiling: ceiling,
+                observedDropBpm: drop,
+              );
+              if (smart.state == SmartRestState.none) return const SizedBox.shrink();
+              final ro = Localizations.localeOf(ctx).languageCode == 'ro';
+              final clock = SmartRestAdvisor.formatRest(smart.restRemainingSec ?? 0);
+              final label = switch (smart.state) {
+                SmartRestState.aboveCeiling => ro
+                    ? 'Pauză $clock · ${smart.bpm} bpm (la/peste plafon — ia pauză suplimentară)'
+                    : 'Rest $clock · ${smart.bpm} bpm (at/above ceiling — consider extra rest)',
+                SmartRestState.observedDrop => ro
+                    ? 'Pauză $clock · ${smart.bpm} bpm (scădere observată −${smart.dropBpm} bpm)'
+                    : 'Rest $clock · ${smart.bpm} bpm (observed drop −${smart.dropBpm} bpm)',
+                SmartRestState.settling => ro
+                    ? 'Pauză $clock · ${smart.bpm} bpm (puls monitorizat)'
+                    : 'Rest $clock · ${smart.bpm} bpm (pulse settling)',
+                SmartRestState.none => '',
+              };
+              return Text(
+                label,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: smart.state == SmartRestState.aboveCeiling
+                      ? Theme.of(ctx).colorScheme.error
+                      : null,
+                ),
+              );
+            }),
             if (bpm != null && ceiling != null && bpm >= ceiling)
               const Text('Smart Rest: pulse is at or above your configured ceiling. Consider additional rest; this is not a clearance to train.'),
             if (_recovery != null) ...[

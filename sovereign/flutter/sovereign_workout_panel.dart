@@ -162,7 +162,7 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> {
           if (active) ...[
             Text(ex == null ? SovereignCopy.activeSession : ex.name + (cardio ? SovereignCopy.cardioLabel : SovereignCopy.strengthLabel)),
             if (latest != null)
-              Text(SovereignCopy.lastSet + latest.weakReps.toString() + ' rep. · ' + latest.weight.toString() + ' kg · RPE ' + (rpe?.toString() ?? '—')),
+              Text('${SovereignCopy.lastSet}${latest.weakReps} rep. · ${fit.weightLabel(latest.weight)} · RPE ${rpe?.toString() ?? '—'}'),
             if (_window != null && (_window!['count'] as num? ?? 0) > 0)
               Text(SovereignCopy.observedWindow +
                 ((_window!['avg'] as num?)?.round().toString() ?? '—') + ' mediu / ' +

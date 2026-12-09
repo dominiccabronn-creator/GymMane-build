@@ -63,3 +63,22 @@ replace(screen, "          if (routine == null)", """          ListTile(title: c
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FastingIntelligenceScreen()))),
           if (routine == null)""")
+
+nut_model = "lib/models/nutrition.dart"
+replace(nut_model, "    this.water = 0,\n  });", "    this.water = 0,\n    this.explicitTime = false,\n  });")
+replace(nut_model, "  final int water;\n\n  Macros get total", "  final int water;\n  final bool explicitTime;\n\n  Macros get total")
+replace(nut_model, "  FoodEntry copyWith({String? id, DateTime? at, double? servings, Meal? meal, String? name, Macros? per, String? foodId}) => FoodEntry(",
+        "  FoodEntry copyWith({String? id, DateTime? at, double? servings, Meal? meal, String? name, Macros? per, String? foodId, bool? explicitTime}) => FoodEntry(")
+replace(nut_model, "        water: water,\n      );", "        water: water,\n        explicitTime: explicitTime ?? this.explicitTime,\n      );")
+replace(nut_model, "        if (water > 0) 'w': water,\n        'm': per.toJson(),", "        if (water > 0) 'w': water,\n        if (explicitTime) 'et': true,\n        'm': per.toJson(),")
+replace(nut_model, "        water: _waterMl(j['w']),\n      );", "        water: _waterMl(j['w']),\n        explicitTime: j['et'] as bool? ?? false,\n      );")
+
+nut_state = "lib/state/nutrition_state.dart"
+replace(nut_state, "        per: food.macros,\n        water: food.water,\n      );",
+        "        per: food.macros,\n        water: food.water,\n        explicitTime: _dayKey(nutritionDay) == _dayKey(DateTime.now()),\n      );")
+replace(nut_state, "      name: name.trim(),\n      per: macros,\n    );",
+        "      name: name.trim(),\n      per: macros,\n      explicitTime: _dayKey(nutritionDay) == _dayKey(DateTime.now()),\n    );")
+replace(nut_state, "      grams: 100,\n      per: b.per100,\n    );",
+        "      grams: 100,\n      per: b.per100,\n      explicitTime: _dayKey(on) == _dayKey(DateTime.now()),\n    );")
+replace(nut_state, "for (final e in items) e.copyWith(id: _newId('e'), at: at, meal: meal, servings: e.servings * factor),",
+        "for (final e in items) e.copyWith(id: _newId('e'), at: at, meal: meal, servings: e.servings * factor, explicitTime: _dayKey(nutritionDay) == _dayKey(DateTime.now())),")
