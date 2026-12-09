@@ -235,7 +235,7 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
     CoachAction action,
     bool serious,
     bool warn,
-    SmartRestReading smart,
+    SmartRestStatus smart,
     bool cautiousToday,
   }) _computeSnapshot(WorkoutSession s) {
     final exIdx = s.exercises.isEmpty

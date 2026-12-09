@@ -107,6 +107,7 @@ void main() {
   });
 
   testWidgets('SovereignWorkoutPanel renders compact 56dp pill, survives 2.0x font scale, and quick-adjusts active set', (tester) async {
+    SovereignWorkoutLink.androidOverride = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SovereignWorkoutLink.channel, (call) async {
       if (call.method == 'status') {
@@ -157,14 +158,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Quick adjust active set'), findsOneWidget);
+    await tester.ensureVisible(find.text('+2.5'));
     await tester.tap(find.text('+2.5'));
     await tester.pump();
     expect(session.exercises.first.sets.first.weight, closeTo(initialWeight + 2.5, 0.01));
 
+    await tester.ensureVisible(find.text('+1'));
     await tester.tap(find.text('+1'));
     await tester.pump();
     expect(session.exercises.first.sets.first.reps, initialReps + 1);
 
+    await tester.ensureVisible(find.text('8.5'));
     await tester.tap(find.text('8.5'));
     await tester.pump();
     expect(session.exercises.first.sets.first.rpe, 8.5);
@@ -262,6 +266,7 @@ void main() {
   });
 
   testWidgets('SovereignCircuitHeartPill enforces >=48dp touch target', (tester) async {
+    SovereignWorkoutLink.androidOverride = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SovereignWorkoutLink.channel, (call) async => <String, Object?>{
               'state': 'connected',
