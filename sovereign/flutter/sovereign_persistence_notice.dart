@@ -16,7 +16,8 @@ class SovereignPersistenceNotice extends StatefulWidget {
   final Future<bool> Function()? onRestore;
 
   @override
-  State<SovereignPersistenceNotice> createState() => _SovereignPersistenceNoticeState();
+  State<SovereignPersistenceNotice> createState() =>
+      _SovereignPersistenceNoticeState();
 }
 
 class _SovereignPersistenceNoticeState extends State<SovereignPersistenceNotice> {
@@ -41,7 +42,9 @@ class _SovereignPersistenceNoticeState extends State<SovereignPersistenceNotice>
       _busy = false;
       _status = ok
           ? (ro ? 'Backup restaurat.' : 'Backup restored.')
-          : (ro ? 'Restaurarea backup-ului nu a reușit.' : 'Backup restore failed.');
+          : (ro
+              ? 'Restaurarea backup-ului nu a reușit.'
+              : 'Backup restore failed.');
     });
   }
 
@@ -64,24 +67,31 @@ class _SovereignPersistenceNoticeState extends State<SovereignPersistenceNotice>
                 child: SafeArea(
                   bottom: false,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     child: Semantics(
                       liveRegion: true,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(message, style: TextStyle(color: cs.onErrorContainer)),
+                          Text(
+                            message,
+                            style: TextStyle(color: cs.onErrorContainer),
+                          ),
                           if (widget.onRestore != null) ...[
                             const SizedBox(height: 6),
                             Row(
                               children: [
                                 OutlinedButton(
-                                  onPressed: _busy ? null : () => _handleRestore(ro),
+                                  onPressed:
+                                      _busy ? null : () => _handleRestore(ro),
                                   style: OutlinedButton.styleFrom(
-                                    minimumSize: const Size(48, 40),
+                                    minimumSize: const Size(48, 48),
                                     foregroundColor: cs.onErrorContainer,
-                                    side: BorderSide(color: cs.onErrorContainer),
+                                    side: BorderSide(
+                                      color: cs.onErrorContainer,
+                                    ),
                                   ),
                                   child: Text(_busy ? '...' : restoreLabel),
                                 ),

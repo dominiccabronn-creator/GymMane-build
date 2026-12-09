@@ -105,7 +105,7 @@ replace(workout, "  void setSetRest(int exIdx, int setIdx, int? seconds) {", """
 
   void setSetRest(int exIdx, int setIdx, int? seconds) {""".replace("s.sessionPausedForMeasurement", "sessionPaused"))
 editor = "lib/screens/routine_edit_screen.dart"
-replace(editor, "import '../models/workout.dart';", "import '../models/workout.dart';\nimport '../widgets/set_prescription_editor.dart';")
+replace(editor, "import '../models/workout.dart';", "import '../models/workout.dart';\nimport '../l10n/sovereign_intelligence_copy.dart';\nimport '../widgets/set_prescription_editor.dart';")
 replace(editor, """                  for (var i = 0; i < plan.length; i++)
                     _planRow(sheet, gc, plan, i, plan[i].kind == SetKind.warmup ? 0 : ++working, mode,
                         repsOnly, edit, save),""", """                  for (var i = 0; i < plan.length; i++) ...[
@@ -113,92 +113,36 @@ replace(editor, """                  for (var i = 0; i < plan.length; i++)
                         repsOnly, edit, save),
                     if (mode.isEmpty && plan[i].kind == SetKind.normal && routine.exactPlan)
                       Align(alignment: Alignment.centerRight, child: TextButton(
+                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                         onPressed: () async {
-                          final updated = await editSetPrescription(sheet, plan[i]);
+                          final normalCount = plan.where((p) => p.kind == SetKind.normal).length;
+                          final updated = await editSetPrescription(
+                            sheet,
+                            plan[i],
+                            onApplyToAllWorkingSets: normalCount > 1
+                                ? (all) {
+                                    if (!sheet.mounted) return;
+                                    save([
+                                      for (final p in plan)
+                                        p.kind == SetKind.normal
+                                            ? p.copyWith(
+                                                tempo: all.tempo,
+                                                clearTempo: all.tempo == null,
+                                                rirTarget: all.rirTarget,
+                                                clearRir: all.rirTarget == null,
+                                                restTargetSec: all.restTargetSec,
+                                                clearRest: all.restTargetSec == null,
+                                              )
+                                            : p,
+                                    ]);
+                                  }
+                                : null,
+                          );
                           if (updated != null && sheet.mounted) edit(i, updated);
                         },
-                        child: Text(prescriptionLabel(plan[i]).isEmpty ? 'Set tempo / RIR / rest' : prescriptionLabel(plan[i])),
+                        child: Text(prescriptionLabel(plan[i]).isEmpty ? SovereignIntelligenceCopy.msg47 : prescriptionLabel(plan[i])),
                       )),
                   ],""")
-panel = "lib/screens/sovereign_workout_panel.dart"
-replace(panel, "import 'sovereign_heart_screen.dart';", "import 'sovereign_heart_screen.dart';\nimport '../widgets/set_prescription_editor.dart';")
-replace(panel, "class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> {",
-        "class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel> with WidgetsBindingObserver {")
-replace(panel, "    super.initState();", "    super.initState();\n    WidgetsBinding.instance.addObserver(this);")
-replace(panel, "  @override\n  void dispose() {", """  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
-      _timer?.cancel();
-      _timer = null;
-      if (_timedSet != null && mounted) setState(_cancelTiming);
-    } else if (mounted) {
-      _timer ??= Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_poll()));
-      unawaited(_poll());
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);""")
-replace(panel, "  String? _error;", """  String? _error;
-  SessionSet? _timedSet;
-  final Stopwatch _workWatch = Stopwatch();
-  String? _timingToken;
-  void _cancelTiming() {
-    _workWatch..stop()..reset();
-    _timedSet = null;
-    _timingToken = null;
-  }
-  void _toggleTiming(WorkoutSession s, SessionExercise ex, SessionSet target) {
-    final exIdx = s.exercises.indexOf(ex);
-    final setIdx = ex.sets.indexOf(target);
-    if (exIdx < 0 || setIdx < 0 || target.done || fit.sessionPaused) {
-      setState(_cancelTiming);
-      return;
-    }
-    if (_timedSet == null) {
-      setState(() {
-        _timedSet = target;
-        _timingToken = DateTime.now().microsecondsSinceEpoch.toString();
-        _workWatch..reset()..start();
-      });
-      unawaited(SovereignWorkoutLink.mark(s, 'set_start', {'token': _timingToken,
-        'exerciseId': ex.id, 'exerciseName': ex.name, 'exerciseIndex': exIdx, 'setIndex': setIdx}));
-      return;
-    }
-    if (!identical(_timedSet, target)) {
-      setState(_cancelTiming);
-      return;
-    }
-    final elapsed = _workWatch.elapsed.inSeconds;
-    final token = _timingToken;
-    setState(_cancelTiming);
-    if (fit.saveMeasuredWork(target, elapsed)) {
-      unawaited(SovereignWorkoutLink.mark(s, 'set_end', {'token': token, 'workSeconds': elapsed,
-        'exerciseId': ex.id, 'exerciseName': ex.name, 'exerciseIndex': exIdx, 'setIndex': setIdx}));
-    }
-  }""")
-replace(panel, "      _symptoms = false;", "      _cancelTiming();\n      _symptoms = false;")
-replace(panel, "    _timer?.cancel();\n    super.dispose();", "    _timer?.cancel();\n    _cancelTiming();\n    super.dispose();")
-replace(panel, "    final cardio = ex != null && fit.modeOf(ex.id) == 'cardio';", """    final cardio = ex != null && fit.modeOf(ex.id) == 'cardio';
-    final pending = ex?.sets.where((st) => !st.done).firstOrNull;
-    final timed = ex != null && fit.modeOf(ex.id).isEmpty && pending != null &&
-        pending.kind == SetKind.normal && pending.repsR == null && !fit.sessionPaused;
-    if (_timedSet != null && (!timed || !identical(pending, _timedSet))) _cancelTiming();""")
-replace(panel, "          if (!active)\n", """          if (pending != null && pending.prescription != null && prescriptionLabel(pending.prescription!).isNotEmpty)
-            Text(prescriptionLabel(pending.prescription!)),
-          if (timed) ...[
-            Text(pending.workSeconds == null ? 'Optional measured work interval' :
-              'Recorded work: ${pending.workSeconds}s'),
-            TextButton(
-              onPressed: () => _toggleTiming(s, ex, pending),
-              child: Text(_timedSet == null ? 'Start set timer' : 'Stop set timer (${_workWatch.elapsed.inSeconds}s)'),
-            ),
-            if (_timedSet != null) TextButton(onPressed: () => setState(_cancelTiming), child: const Text('Cancel timer')),
-            const Text('Stop before marking the set complete. Timing is manual; interrupted timers are discarded.'),
-          ],
-          if (!active)
-""")
 
 # The explicit measured markers must be accepted by the existing local recorder.
 replace("android/app/src/main/kotlin/com/gymmane/app/SovereignHeartBridge.kt",
