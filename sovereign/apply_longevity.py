@@ -43,9 +43,3 @@ replace(state, "        if (_dailyReadiness.isNotEmpty) 'sovereignReadiness': _d
   "        if (_dailyReadiness.isNotEmpty) 'sovereignReadiness': _dailyReadiness.map((e) => e.toJson()).toList(),\n        if (_biomarkerRecords.isNotEmpty) 'sovereignBiomarkers': _biomarkerRecords.map((e) => e.toJson()).toList(),")
 replace(state, "    _loadReadiness(null);", "    _loadReadiness(null);\n    _loadBiomarkers(null);")
 replace(state, "    _loadReadiness(map['sovereignReadiness']);", "    _loadReadiness(map['sovereignReadiness']);\n    _loadBiomarkers(map['sovereignBiomarkers']);")
-screen = "lib/screens/sovereign_training_screen.dart"
-replace(screen, "import 'readiness_screen.dart';", "import 'readiness_screen.dart';\nimport 'longevity_screen.dart';\nimport '../l10n/sovereign_longevity_copy.dart';")
-replace(screen, "          if (routine == null)", """          ListTile(title: const Text(LongevityCopy.title),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LongevityScreen()))),
-          if (routine == null)""")

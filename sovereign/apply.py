@@ -40,7 +40,10 @@ replace(manifest, anchor, anchor + '\n    <uses-permission android:name="android
 copy("android/SovereignHeartBridge.kt", k + "SovereignHeartBridge.kt")
 copy("flutter/sovereign_heart_screen.dart", "lib/screens/sovereign_heart_screen.dart")
 copy("flutter/heart_zones.dart", "lib/services/heart_zones.dart")
+copy("flutter/sovereign_locale.dart", "lib/l10n/sovereign_locale.dart")
 copy("flutter/sovereign_copy.dart", "lib/l10n/sovereign_copy.dart")
+copy("flutter/sovereign_intelligence_copy.dart", "lib/l10n/sovereign_intelligence_copy.dart")
+copy("flutter/sovereign_ui.dart", "lib/widgets/sovereign_ui.dart")
 copy("flutter/heart_zones_test.dart", "test/heart_zones_test.dart")
 
 main = k + "MainActivity.kt"
@@ -50,19 +53,24 @@ replace(main, '        HealthBridge.attach(this, MethodChannel(messenger, Health
         '        sovereignHeart = SovereignHeartBridge.get(this).also { it.attach(this, MethodChannel(messenger, "gymmane/sovereign-heart")) }\n        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))')
 replace(main, '        WatchLinkBridge.detach()', '        sovereignHeart?.detach()\n        sovereignHeart = null\n        WatchLinkBridge.detach()')
 replace(main, '        NfcBridge.pause(this)', '        sovereignHeart?.pause()\n        NfcBridge.pause(this)')
-replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';\nimport '../l10n/sovereign_copy.dart';")
+replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';\nimport '../l10n/sovereign_copy.dart';\nimport '../widgets/sovereign_ui.dart';")
 replace(settings, "      case 'general':\n        return [",
         """      case 'general':
         return [
           if (onAndroid)
-            Card(child: ListTile(
-              leading: const Icon(Icons.favorite_outline),
-              title: const Text(SovereignCopy.title),
-              subtitle: const Text(SovereignCopy.localBle),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const SovereignHeartScreen(),
-              )),
-            )),""")
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SovereignLocaleBuilder(
+                builder: (context) => SovereignNavTile(
+                  icon: Icons.favorite_rounded,
+                  title: SovereignCopy.title,
+                  subtitle: SovereignCopy.localBle,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const SovereignHeartScreen(),
+                  )),
+                ),
+              ),
+            ),""")
 # Active recordings belong to a non-exported foreground service, not a Flutter screen.
 replace(manifest, anchor, anchor + '\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>')
 replace(manifest, '        <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>',
@@ -78,6 +86,7 @@ copy("flutter/sovereign_workout_link_test.dart", "test/sovereign_workout_link_te
 fit = "lib/state/fit_state.dart"
 workout = "lib/state/workout_state.dart"
 screen = "lib/screens/session_screen.dart"
+circuit = "lib/screens/circuit_screen.dart"
 replace(fit, "import '../services/workout_import.dart';",
         "import '../services/workout_import.dart';\nimport '../services/sovereign_workout_link.dart';")
 replace(workout, "    session = s;\n    route = 'session';\n    persistNow();\n    notifyListeners();\n  }",
@@ -104,7 +113,31 @@ replace(screen, "import '../state/fit_state.dart';",
         "import '../state/fit_state.dart';\nimport '../services/host.dart';\nimport 'sovereign_workout_panel.dart';")
 replace(screen, "        _progressStrip(context, gc, s, locked),",
         "        if (onAndroid && !s.manual) SovereignWorkoutPanel(session: s),\n        _progressStrip(context, gc, s, locked),")
-replace(screen, "        _listStats(gc, s),",
-        "        if (onAndroid && !s.manual) SovereignWorkoutPanel(session: s),\n        _listStats(gc, s),")
+replace(screen, """            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+              child: s.manual ? _manualBar(context, gc, s) : _liveBar(gc, locked),
+            ),
+            Expanded(""",
+        """            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+              child: s.manual ? _manualBar(context, gc, s) : _liveBar(gc, locked),
+            ),
+            if (onAndroid && !s.manual)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+                child: SovereignWorkoutPanel(session: s),
+              ),
+            Expanded(""")
+replace(circuit, "import '../services/screen_awake.dart';",
+        "import '../services/screen_awake.dart';\nimport '../services/host.dart';\nimport 'sovereign_workout_panel.dart';")
+replace(circuit, """      const SizedBox(height: 18),
+      _stepDots(gc, phase),""",
+        """      if (onAndroid) ...[
+        const SizedBox(height: 10),
+        const SovereignCircuitHeartPill(),
+      ],
+      const SizedBox(height: 14),
+      _stepDots(gc, phase),""")
 print("Installed continuous workout recording and advisory overlay.")
+
 

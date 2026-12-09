@@ -17,8 +17,24 @@ for src, dst in [
     assert not (root / dst).exists()
     shutil.copyfile(source / src, root / dst)
 state = "lib/state/fit_state.dart"
-replace(state, "import '../models/workout.dart';", "import '../models/workout.dart';\nimport '../models/daily_readiness.dart';")
-replace(state, "  final Map<SoundGroup, String> notifSoundNames = {};", """  final List<DailyReadiness> _dailyReadiness = [];
+replace(state, "import '../models/workout.dart';", "import '../models/workout.dart';\nimport '../models/daily_readiness.dart';\nimport '../l10n/sovereign_locale.dart';")
+replace(state, "  final Map<SoundGroup, String> notifSoundNames = {};", """  String sovereignLanguage = 'auto';
+  void _syncSovereignLanguage(Object? raw) {
+    SovereignLocale.deviceLanguageReader ??= () => PlatformDispatcher.instance.locale.languageCode;
+    sovereignLanguage = SovereignLocale.normalizeMode(raw);
+    SovereignLocale.setMode(sovereignLanguage);
+  }
+  void setSovereignLanguage(String mode) {
+    final clean = SovereignLocale.normalizeMode(mode);
+    SovereignLocale.deviceLanguageReader ??= () => PlatformDispatcher.instance.locale.languageCode;
+    SovereignLocale.setMode(clean);
+    if (sovereignLanguage == clean) return;
+    sovereignLanguage = clean;
+    persistNow();
+    notifyListeners();
+  }
+
+  final List<DailyReadiness> _dailyReadiness = [];
   List<DailyReadiness> get dailyReadiness => List.unmodifiable(_dailyReadiness);
   DailyReadiness? readinessFor(DateTime day) {
     final key = DailyReadiness.dayKey(day);
@@ -44,48 +60,7 @@ replace(state, "  final Map<SoundGroup, String> notifSoundNames = {};", """  fin
   }
 
   final Map<SoundGroup, String> notifSoundNames = {};""")
-replace(state, "    final data = withMergedExercises(Store.instance.load());", "    final data = withMergedExercises(Store.instance.load());\n    _loadReadiness(data['sovereignReadiness']);")
-replace(state, "        'nutrition': nutritionJson(),", "        'nutrition': nutritionJson(),\n        if (_dailyReadiness.isNotEmpty) 'sovereignReadiness': _dailyReadiness.map((e) => e.toJson()).toList(),")
-replace(state, "    loadNutrition(null);", "    _loadReadiness(null);\n    loadNutrition(null);")
-replace(state, "    final map = withMergedExercises(backup);", "    final map = withMergedExercises(backup);\n    _loadReadiness(map['sovereignReadiness']);")
-screen = "lib/screens/sovereign_training_screen.dart"
-replace(screen, "import '../services/training_intelligence.dart';", "import '../services/training_intelligence.dart';\nimport 'readiness_screen.dart';")
-replace(screen, "  bool _symptoms = false;", """  bool _symptoms = false;
-
-  void _syncReadiness() {
-    final readiness = fit.readinessFor(DateTime.now());
-    if (readiness != null) {
-      _recovered = !readiness.cautious;
-      _symptoms = readiness.symptoms;
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _syncReadiness();
-  }""")
-replace(screen, "          const SizedBox(height: 12),", """          const SizedBox(height: 12),
-          ListTile(
-            title: const Text('Daily Readiness'),
-            subtitle: Text(fit.readinessFor(DateTime.now()) == null ? 'No check-in today' :
-              fit.readinessFor(DateTime.now())!.cautious ? 'Caution reported today' : 'Check-in recorded today'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReadinessScreen()));
-              if (mounted) setState(_syncReadiness);
-            },
-          ),""")
-replace(screen, "    final insight = TrainingIntelligence.evaluate", "    final readiness = fit.readinessFor(DateTime.now());\n    final insight = TrainingIntelligence.evaluate")
-replace(screen, "recovered: _recovered, symptoms: _symptoms);", "recovered: _recovered && readiness?.cautious != true,\n        symptoms: _symptoms || readiness?.symptoms == true);")
-panel = "lib/screens/sovereign_workout_panel.dart"
-replace(panel, "    final action = HeartCoach.assess(symptoms: _symptoms,", """    final todayReadiness = fit.readinessFor(DateTime.now());
-    final action = HeartCoach.assess(symptoms: _symptoms || todayReadiness?.symptoms == true,""")
-replace(panel, "          if (!active)\n", """          if (todayReadiness?.cautious == true)
-            Text(
-              Localizations.localeOf(context).languageCode == 'ro'
-                  ? 'Evaluare zilnică: precauție raportată astăzi (auto-raport, neclinic).'
-                  : 'Daily check-in: caution reported today (self-report, non-clinical).',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (!active)\n""")
+replace(state, "    final data = withMergedExercises(Store.instance.load());", "    final data = withMergedExercises(Store.instance.load());\n    _syncSovereignLanguage(data['sovereignLang']);\n    _loadReadiness(data['sovereignReadiness']);")
+replace(state, "        'nutrition': nutritionJson(),", "        'nutrition': nutritionJson(),\n        if (sovereignLanguage != 'auto') 'sovereignLang': sovereignLanguage,\n        if (_dailyReadiness.isNotEmpty) 'sovereignReadiness': _dailyReadiness.map((e) => e.toJson()).toList(),")
+replace(state, "    loadNutrition(null);", "    _syncSovereignLanguage('auto');\n    _loadReadiness(null);\n    loadNutrition(null);")
+replace(state, "    final map = withMergedExercises(backup);", "    final map = withMergedExercises(backup);\n    _syncSovereignLanguage(map['sovereignLang'] ?? sovereignLanguage);\n    _loadReadiness(map['sovereignReadiness']);")

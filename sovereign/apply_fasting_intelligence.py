@@ -57,12 +57,6 @@ replace(state, "        if (_nutritionConfirmations.isNotEmpty) 'sovereignNutrit
   "        if (_nutritionConfirmations.isNotEmpty) 'sovereignNutritionComplete': Map.of(_nutritionConfirmations),\n        if (_fastingSchedule.isNotEmpty) 'sovereignFastingSchedule': _fastingSchedule.values.map((e) => e.toJson()).toList(),")
 replace(state, "    _loadNutritionConfirmations(null);", "    _loadNutritionConfirmations(null);\n    _loadFastingSchedule(null);")
 replace(state, "    _loadNutritionConfirmations(map['sovereignNutritionComplete']);", "    _loadNutritionConfirmations(map['sovereignNutritionComplete']);\n    _loadFastingSchedule(map['sovereignFastingSchedule']);")
-screen = "lib/screens/sovereign_training_screen.dart"
-replace(screen, "import 'nutrition_intelligence_screen.dart';", "import 'nutrition_intelligence_screen.dart';\nimport 'fasting_intelligence_screen.dart';\nimport '../l10n/sovereign_fasting_intelligence_copy.dart';")
-replace(screen, "          if (routine == null)", """          ListTile(title: const Text(FastingIntelligenceCopy.title),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FastingIntelligenceScreen()))),
-          if (routine == null)""")
 
 nut_model = "lib/models/nutrition.dart"
 replace(nut_model, "    this.water = 0,\n  });", "    this.water = 0,\n    this.explicitTime = false,\n  });")

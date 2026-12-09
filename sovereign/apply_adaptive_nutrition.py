@@ -67,9 +67,3 @@ replace(state, "        if (_biomarkerRecords.isNotEmpty) 'sovereignBiomarkers':
   "        if (_biomarkerRecords.isNotEmpty) 'sovereignBiomarkers': _biomarkerRecords.map((e) => e.toJson()).toList(),\n        if (_nutritionConfirmations.isNotEmpty) 'sovereignNutritionComplete': Map.of(_nutritionConfirmations),")
 replace(state, "    _loadBiomarkers(null);", "    _loadBiomarkers(null);\n    _loadNutritionConfirmations(null);")
 replace(state, "    _loadBiomarkers(map['sovereignBiomarkers']);", "    _loadBiomarkers(map['sovereignBiomarkers']);\n    _loadNutritionConfirmations(map['sovereignNutritionComplete']);")
-screen = "lib/screens/sovereign_training_screen.dart"
-replace(screen, "import 'longevity_screen.dart';", "import 'longevity_screen.dart';\nimport 'nutrition_intelligence_screen.dart';\nimport '../l10n/sovereign_nutrition_intelligence_copy.dart';")
-replace(screen, "          if (routine == null)", """          ListTile(title: const Text(NutritionIntelligenceCopy.title),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NutritionIntelligenceScreen()))),
-          if (routine == null)""")
