@@ -40,6 +40,11 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var scanner: BluetoothLeScanner? = null
     private var scanning = false
     private var gatt: BluetoothGatt? = null
+    private var nextWorkoutStream = 0
+    private var linkedWorkout = false
+    private var workoutFile: WorkoutStreamFile? = null
+
+    private val streams: VerityStreams = VerityStreams(::endWorkoutStream) { gatt?.let { fail(it, "Polar stream interrupted") } }
     private var lastDevice: BluetoothDevice? = null
     private var reconnectAttempt = 0
     private val reconnectDelaysMs = longArrayOf(2000L, 4000L, 6000L, 10000L, 15000L, 20000L)
@@ -131,6 +136,23 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     "scan" -> { scan(); result.success(null) }
                     "connect" -> { connect(call.argument<String>("id") ?: ""); result.success(null) }
                     "disconnect" -> { disconnect(); result.success(null) }
+                    "workoutStream" -> {
+                        val type = call.argument<Int>("type") ?: error("Missing Polar stream")
+                        require(type in 0..2)
+                        check(type == 0 || streams.status()["active"] != true)
+                        if (type == 0) endWorkoutStream()
+                        nextWorkoutStream = type
+                        if (linkedWorkout && type != 0) startWorkoutStream()
+                        result.success(null)
+                    }
+                    "startStream" -> {
+                        val type = call.argument<Int>("type") ?: error("Missing Polar stream")
+                        check(workoutFile == null && state == "connected" && (type != 3 || recording == null))
+                        streams.start(checkNotNull(gatt), type)
+                        result.success(null)
+                    }
+                    "stopStream" -> { streams.stop(); result.success(null) }
+                    "exportStream" -> result.success(streams.export())
                     "start" -> startAsync(result)
                     "stop" -> { finish(); result.success(null) }
                     "setAutoWorkout" -> {
@@ -156,6 +178,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                         if (id != null && id == expected) {
                             val kind = args["kind"] as? String ?: error("Missing event kind")
                             require(kind in setOf("workout_start","workout_end","set_done","set_undo","pause","resume","exercise","set_rpe","symptoms","rest_start","rest_end"))
+                            if (kind == "workout_start" && !linkedWorkout) {
+                                linkedWorkout = true
+                                startWorkoutStream()
+                            }
                             val payload = JSONObject(args).toString()
                             require(payload.length <= 16000)
                             val nowMs = System.currentTimeMillis()
@@ -248,6 +274,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         "state" to state, "reconnecting" to (state == "reconnecting"), "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
         "battery" to battery,
+        "verityStreams" to (state == "connected" && names[lastDevice?.address]?.contains("Verity", true) == true &&
+            gatt?.getService(VerityStreams.service) != null),
+        "stream" to streams.status(), "plannedStream" to nextWorkoutStream,
+        "workoutStream" to (workoutFile?.type ?: 0),
         "autoWorkout" to settings.getBoolean("autoWorkout", false),
         "hrMax" to settings.getInt("hrMax", 0).takeIf { it > 0 },
         "ceiling" to settings.getInt("ceiling", 0).takeIf { it > 0 },
@@ -284,6 +314,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private val reconnectTask = Runnable { attemptReconnect() }
 
     private fun closeGattOnly() {
+        streams.detach()
         main.removeCallbacks(connectTimeout)
         val old = gatt; gatt = null
         runCatching { old?.disconnect() }
@@ -413,9 +444,15 @@ class SovereignHeartBridge private constructor(private val context: Context) {
             }
         }
 
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            main.post { streams.mtu(g, mtu, status) }
+        }
+
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             main.post {
                 if (gatt !== g || descriptor.uuid != cccd) return@post
+                val id = descriptor.characteristic.uuid
+                if (id != hrMeasurement) { streams.descriptor(g, id, status); return@post }
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     main.removeCallbacks(connectTimeout)
                     main.removeCallbacks(reconnectTask)
@@ -423,7 +460,8 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     error = ""
                     state = "connected"
                     // Battery is optional; do not fail an otherwise working heart-rate link.
-                    g.getService(batteryService)?.getCharacteristic(batteryLevel)?.let { ch ->
+                    if (linkedWorkout && (workoutFile != null || nextWorkoutStream != 0)) startWorkoutStream()
+                    else g.getService(batteryService)?.getCharacteristic(batteryLevel)?.let { ch ->
                         runCatching { g.readCharacteristic(ch) }
                     }
                 } else fail(g, "Heart-rate subscription failed ($status)")
@@ -460,6 +498,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     private fun receive(g: BluetoothGatt, characteristic: UUID, packet: ByteArray) {
+        if (characteristic == VerityStreams.control || characteristic == VerityStreams.data) {
+            main.post { streams.packet(g, characteristic, packet) }
+            return
+        }
         if (characteristic != hrMeasurement) return
         val hr = decodeHr(packet) ?: return
         main.post {
@@ -484,13 +526,14 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     private fun startAsync(result: MethodChannel.Result) {
+        check(!streams.activePpi()) { "Stop PPI before recording a workout" }
         check(state == "connected" && recording == null) { "Connect sensor first" }
         val now = System.currentTimeMillis()
         dbExec.execute {
             try {
                 val id = db.writableDatabase.insertOrThrow("sessions", null, ContentValues().apply { put("started", now) })
                 main.post {
-                    if (state != "connected" || recording != null) {
+                    if (state != "connected" || recording != null || streams.activePpi()) {
                         dbExec.execute {
                             runCatching {
                                 db.writableDatabase.update("sessions", ContentValues().apply {
@@ -517,9 +560,39 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         }
     }
 
+    private fun startWorkoutStream() {
+        val id = recording ?: return
+        val g = gatt ?: return
+        val type = workoutFile?.type ?: nextWorkoutStream
+        if (type == 0 || state != "connected") return
+        nextWorkoutStream = 0
+        try {
+            check(g.getService(VerityStreams.service) != null && streams.status()["active"] != true) {
+                "Polar stream unavailable"
+            }
+            val file = workoutFile ?: WorkoutStreamFile(context, type, id) { failed, message ->
+                if (failed === workoutFile) endWorkoutStream()
+                error = message
+            }.also { workoutFile = it }
+            streams.start(g, type, file)
+        } catch (e: Exception) {
+            endWorkoutStream()
+            error = e.message ?: "Workout CSV unavailable"
+        }
+    }
+
+    private fun endWorkoutStream() {
+        val file = workoutFile ?: return
+        workoutFile = null
+        streams.stop()
+        file.close()
+    }
+
     private fun finish(complete: Boolean = true) {
         main.removeCallbacks(reconnectTask)
         val id = recording ?: return
+        linkedWorkout = false
+        endWorkoutStream()
         recording = null
         val endedAt = System.currentTimeMillis()
         dbExec.execute {

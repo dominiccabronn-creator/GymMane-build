@@ -22,6 +22,15 @@ Modified by Dominic (dominiccabronn-creator), from December 2026. Main changes:
 
 These features are advisory software, not medical devices or medical advice.
 
+## Using Polar Verity Sense on Android
+
+Connect the sensor in the Cardio screen. Enable workout auto-start to record heart rate when the sensor connects, including after a live workout has started. A completed recording adds mean and maximum heart rate to the workout.
+
+- **Continuous workout CSV** — select PPG (optical channels and ambient light) or ACC (three-axis acceleration) for the current or next linked workout. The app writes one local CSV in Downloads/GymMane as samples arrive. It resumes the same file after a successful reconnection. Heart-rate-only is the default.
+- **Spot capture** — choose PPG, ACC or resting PPI for up to 60 seconds. The screen displays the latest sample. Export the capture before starting another or closing the app.
+- **Resting PPI** — use sensor mode and remain still. Starting PPI can interrupt a recording on the sensor itself. Optical RMSSD uses successive usable pulse intervals. Rejected intervals break the sequence. PPI is available outside active workouts.
+- **Daily check-in** — while resting, use the sensor button to fill the resting heart-rate field with a fresh reading, then save the check-in.
+
 ## License
 
 GPL-3.0-only, with the additional attribution term from upstream's
