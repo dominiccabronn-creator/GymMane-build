@@ -352,6 +352,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
             final connected = _status['state'] == 'connected';
             final recording = _status['recording'] == true;
             final stream = _status['stream'] as Map? ?? {};
+            final values = stream['latest'] as List? ?? [];
             final streamActive = stream['active'] == true;
             const kinds = {1: 'PPG', 2: 'ACC', 3: 'PPI'};
             final streamKind = kinds[stream['type']];
@@ -732,6 +733,12 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                           child: Text(SovereignCopy.stopCapture)),
                   ]),
                   if (streamKind != null) Text('$streamKind · ${stream['rows']}${SovereignCopy.samples}'),
+                  if (streamKind == 'ACC' && values.length == 3)
+                    Text('X ${values[0]} · Y ${values[1]} · Z ${values[2]} mG'),
+                  if (streamKind == 'PPG' && values.length == 4)
+                    Text('PPG 1–3: ${values.take(3).join(' / ')} · ${SovereignCopy.ambient} ${values[3]}'),
+                  if (streamKind == 'PPI' && values.length == 4)
+                    Text('PPI ${values[0]} ms · ${SovereignCopy.intervalError} ${values[1]} ms'),
                   if (stream['rmssd'] is num)
                     Text('RMSSD (PPI) · ${(stream['rmssd'] as num).toStringAsFixed(1)} ms'),
                   if ((stream['error'] ?? '') != '') Text(stream['error'].toString()),

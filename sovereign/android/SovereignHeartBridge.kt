@@ -44,7 +44,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var linkedWorkout = false
     private var workoutFile: WorkoutStreamFile? = null
 
-    private val streams: VerityStreams = VerityStreams { gatt?.let { fail(it, "Polar stream interrupted") } }
+    private val streams: VerityStreams = VerityStreams(::endWorkoutStream) { gatt?.let { fail(it, "Polar stream interrupted") } }
     private var lastDevice: BluetoothDevice? = null
     private var reconnectAttempt = 0
     private val reconnectDelaysMs = longArrayOf(2000L, 4000L, 6000L, 10000L, 15000L, 20000L)

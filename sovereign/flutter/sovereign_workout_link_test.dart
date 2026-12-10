@@ -63,8 +63,10 @@ void main() {
     var recording = false;
     var starts = 0;
     var connected = false;
+    var measuringPpi = false;
     Map<String, dynamic> status() => {
       'state': connected ? 'connected' : 'idle',
+      'stream': {'type': 3, 'active': measuringPpi},
       'autoWorkout': true,
       'recording': recording,
       'recordingId': recording ? 5 : null,
@@ -81,6 +83,10 @@ void main() {
     await SovereignWorkoutLink.startFor(session, startSensor: false);
     expect(starts, 0);
     connected = true;
+    measuringPpi = true;
+    await SovereignWorkoutLink.onSensorStatus(session, status());
+    expect(starts, 0);
+    measuringPpi = false;
     await SovereignWorkoutLink.onSensorStatus(session, status());
     expect(SovereignWorkoutLink.linked(session), isTrue);
     recording = false;

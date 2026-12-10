@@ -58,6 +58,8 @@ class SovereignCopy {
   static String get workoutCsv => _p('Flux continuu în antrenament', 'Continuous workout stream');
   static String get workoutCsvHelp => _p('Alege un flux pentru antrenamentul curent sau următor. Aplicația scrie fișierul CSV în Descărcări/GymMane până la finalul înregistrării pulsului.', 'Choose a stream for the current or next workout. The app writes a CSV in Downloads/GymMane until heart-rate recording ends.');
   static String get hrOnly => _p('Doar puls', 'Heart rate only');
+  static String get ambient => _p('Lumină ambientală', 'Ambient light');
+  static String get intervalError => _p('Eroare estimată', 'Estimated error');
   static String get polarCapture => _p('Captură Polar · 60 s', 'Polar capture · 60 s');
   static String get ppiTitle => _p('Intervale între pulsații (PPI)', 'Pulse-to-pulse intervals (PPI)');
   static String get ppiPrompt => _p('Pentru PPI, stai în repaus și pune brățara în modul senzor. Pornirea PPI poate opri o înregistrare internă sau de înot de pe brățară. Pornești citirea?', 'For PPI, rest and use sensor mode. Starting PPI can stop an internal or swimming recording on the sensor. Start reading?');

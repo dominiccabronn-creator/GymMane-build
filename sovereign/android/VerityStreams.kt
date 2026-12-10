@@ -12,7 +12,10 @@ import kotlin.math.sqrt
 /** An opt-in PMD stream on the same connection as the ordinary HR subscription. */
 @SuppressLint("MissingPermission")
 @Suppress("DEPRECATION")
-internal class VerityStreams(private val resetLink: () -> Unit) {
+internal class VerityStreams(
+    private val onStreamError: () -> Unit,
+    private val resetLink: () -> Unit
+) {
     companion object {
         fun header(kind: Int): String {
             val fields = when (kind) {
@@ -38,6 +41,7 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
     private var output: WorkoutStreamFile? = null
     private var exportable = false
     private var stopRequested = false
+    private var latest = emptyList<Int>()
     private var rows = 0
     private var factor = 1f
     private var csv = StringBuilder()
@@ -51,7 +55,7 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
     }
 
     fun status() = mapOf("type" to type, "active" to (phase != Phase.IDLE), "live" to (phase == Phase.LIVE),
-        "exportable" to exportable, "rows" to rows, "error" to issue, "rmssd" to if (pairs >= 10) sqrt(squared / pairs) else null)
+        "latest" to latest, "exportable" to exportable, "rows" to rows, "error" to issue, "rmssd" to if (pairs >= 10) sqrt(squared / pairs) else null)
     fun activePpi() = type == 3 && phase != Phase.IDLE
     fun export(): String { check(exportable && rows > 0 && phase == Phase.IDLE); return csv.toString() }
 
@@ -66,6 +70,7 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
         check(phase == Phase.IDLE && g.getService(service) != null)
         type = kind
         rows = 0
+        latest = emptyList()
         pairs = 0
         previous = null
         squared = 0.0
@@ -160,19 +165,30 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
         } else if (id == data && phase == Phase.LIVE && bytes.firstOrNull()?.toInt() == type) {
             try {
                 val file = output
-                val batch = StringBuilder()
-                PolarFrame.decode(bytes, type, factor) { time, index, values ->
-                    if (file != null || rows < 12000) {
-                        batch.append(time).append(',').append(index)
-                        values.forEach { batch.append(',').append(it) }
-                        batch.append('\n')
-                        rows++
-                        if (type == 3) updateIntervals(values)
-                    }
+                val samples = ArrayList<IntArray>()
+                var frameTime = 0L
+                PolarFrame.decode(bytes, type, factor) { time, _, values ->
+                    require(samples.size < 1024)
+                    frameTime = time
+                    samples.add(values)
                 }
+                val batch = StringBuilder()
+                for ((index, values) in samples.withIndex()) {
+                    if (file == null && rows >= 12000) break
+                    batch.append(frameTime).append(',').append(index)
+                    values.forEach { batch.append(',').append(it) }
+                    batch.append('\n')
+                    rows++
+                    if (type == 3) updateIntervals(values)
+                }
+                samples.lastOrNull()?.let { latest = it.toList() }
                 if (file != null) file.append(batch.toString()) else csv.append(batch)
                 if (file == null && rows >= 12000) stop()
-            } catch (_: RuntimeException) { issue = "Unsupported or truncated Polar frame"; stop() }
+            } catch (_: RuntimeException) {
+                issue = "Unsupported or truncated Polar frame"
+                stop()
+                onStreamError()
+            }
         }
     }
 
@@ -191,6 +207,7 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
     private fun fail(message: String, reset: Boolean = false) {
         issue = message
         detach()
+        onStreamError()
         if (reset) resetLink()
     }
 

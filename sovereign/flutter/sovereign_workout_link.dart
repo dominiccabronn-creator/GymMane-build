@@ -86,7 +86,7 @@ class SovereignWorkoutLink {
         if (_linked != null && !identical(_linked, s)) return;
         if (st['recording'] != true) {
           if (!startSensor && st['autoWorkout'] != true) return;
-          if (!startSensor && st['state'] != 'connected') {
+          if (!startSensor && !_readyForWorkout(st)) {
             _awaitingSensor = s;
             return;
           }
@@ -121,11 +121,17 @@ class SovereignWorkoutLink {
     });
   }
 
+  static bool _readyForWorkout(Map<dynamic, dynamic> st) {
+    final stream = st['stream'];
+    final measuringPpi = stream is Map && stream['active'] == true && stream['type'] == 3;
+    return st['state'] == 'connected' && !measuringPpi;
+  }
+
   static Future<void> onSensorStatus(WorkoutSession s, Map<dynamic, dynamic> st) async {
     if (!identical(_awaitingSensor, s)) return;
     if (s.complete || st['autoWorkout'] != true) {
       _awaitingSensor = null;
-    } else if (st['state'] == 'connected') {
+    } else if (_readyForWorkout(st)) {
       _awaitingSensor = null;
       await startFor(s, startSensor: false);
     }
