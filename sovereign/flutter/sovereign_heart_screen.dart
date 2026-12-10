@@ -243,7 +243,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
       final allow = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('PPI'),
+          title: Text(SovereignCopy.ppiTitle),
           content: Text(SovereignCopy.ppiPrompt),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(SovereignCopy.cancel)),
@@ -251,7 +251,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
           ],
         ),
       );
-      if (!mounted || allow != true || fit.session != null && fit.session!.complete == false) return;
+      if (!mounted || allow != true || fit.session?.complete == false) return;
     }
     await _action('startStream', {'type': type});
   }

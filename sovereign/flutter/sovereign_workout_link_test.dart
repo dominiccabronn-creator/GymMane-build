@@ -57,6 +57,38 @@ void main() {
     expect(calls, contains('finishWorkout'));
   });
 
+  test('late sensor connection starts one opted-in workout recording', () async {
+    SovereignWorkoutLink.androidOverride = true;
+    final session = WorkoutSession();
+    var recording = false;
+    var starts = 0;
+    var connected = false;
+    Map<String, dynamic> status() => {
+      'state': connected ? 'connected' : 'idle',
+      'autoWorkout': true,
+      'recording': recording,
+      'recordingId': recording ? 5 : null,
+    };
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SovereignWorkoutLink.channel, (call) async {
+      if (call.method == 'status') return status();
+      if (call.method == 'start') {
+        starts++;
+        recording = true;
+      }
+      return null;
+    });
+    await SovereignWorkoutLink.startFor(session, startSensor: false);
+    expect(starts, 0);
+    connected = true;
+    await SovereignWorkoutLink.onSensorStatus(session, status());
+    expect(SovereignWorkoutLink.linked(session), isTrue);
+    recording = false;
+    SovereignWorkoutLink.reconcileStatus(status());
+    await SovereignWorkoutLink.onSensorStatus(session, status());
+    expect(starts, 1);
+  });
+
   test('W03 & lifecycle: setEvent ignores out-of-bounds indices and reconciles native stop/reconnect', () async {
     SovereignWorkoutLink.androidOverride = true;
     var recording = false;
