@@ -53,3 +53,5 @@
 **/*.apk
 **/*.aab
 upstream/
+.local-audit-work/
+.local-audit-out/

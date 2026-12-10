@@ -1,0 +1,103 @@
+version: 2.1
+
+# Zero-cost CircleCI Free Tier pipeline (30,000 credits/month on private repos ≈ 3,000 Linux min on medium).
+# Unsigned audit & test verification only — never accesses signing keys, tokens, or release workflows.
+jobs:
+  sovereign-unsigned-audit:
+    docker:
+      - image: cimg/openjdk:17.0
+    resource_class: medium
+    environment:
+      FLUTTER_VERSION: "3.41.9"
+      GRADLE_VERSION: "8.14"
+      KOTLIN_VERSION: "2.0.21"
+      ANDROID_CMDLINE_ZIP: "commandlinetools-linux-11076708_latest.zip"
+      ANDROID_HOME: "/home/circleci/android-sdk"
+      ANDROID_SDK_ROOT: "/home/circleci/android-sdk"
+      FLUTTER_ROOT: "/home/circleci/flutter-sdk"
+      PUB_CACHE: "/home/circleci/.pub-cache"
+      GRADLE_USER_HOME: "/home/circleci/.gradle"
+    steps:
+      - checkout
+
+      - restore_cache:
+          keys:
+            - sovereign-toolchain-v1-flutter3.41.9-sdk36-gradle8.14-kt2.0.21
+
+      - run:
+          name: Install pinned Flutter, Android SDK 36, Gradle 8.14 & kotlinc (cached)
+          command: |
+            set -euo pipefail
+            mkdir -p "$HOME/tools"
+
+            if [[ ! -x "$FLUTTER_ROOT/bin/flutter" ]]; then
+              git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$FLUTTER_ROOT"
+              "$FLUTTER_ROOT/bin/flutter" config --no-analytics
+              "$FLUTTER_ROOT/bin/flutter" precache --android
+            fi
+
+            if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -x "$ANDROID_HOME/build-tools/36.0.0/aapt" ]]; then
+              mkdir -p "$ANDROID_HOME/cmdline-tools"
+              curl -fsSL "https://dl.google.com/android/repository/$ANDROID_CMDLINE_ZIP" -o /tmp/cmdline-tools.zip
+              rm -rf "$ANDROID_HOME/cmdline-tools/latest" /tmp/cmdline-unpack
+              unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-unpack
+              mv /tmp/cmdline-unpack/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+              rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-unpack
+              yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+              "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+            fi
+
+            if [[ ! -x "$HOME/tools/gradle-$GRADLE_VERSION/bin/gradle" ]]; then
+              curl -fsSL "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" -o /tmp/gradle.zip
+              unzip -q /tmp/gradle.zip -d "$HOME/tools"
+              rm -f /tmp/gradle.zip
+            fi
+
+            if [[ ! -x "$HOME/tools/kotlinc/bin/kotlinc" ]]; then
+              curl -fsSL "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip" -o /tmp/kotlinc.zip
+              unzip -q /tmp/kotlinc.zip -d "$HOME/tools"
+              rm -f /tmp/kotlinc.zip
+            fi
+
+      - save_cache:
+          key: sovereign-toolchain-v1-flutter3.41.9-sdk36-gradle8.14-kt2.0.21
+          paths:
+            - /home/circleci/flutter-sdk
+            - /home/circleci/android-sdk
+            - /home/circleci/tools
+
+      - restore_cache:
+          keys:
+            - sovereign-deps-v1-{{ checksum "sovereign/apply_all.sh" }}
+            - sovereign-deps-v1-
+
+      - run:
+          name: Run canonical GymMane Sovereign unsigned audit (scripts/local_audit.sh)
+          no_output_timeout: 25m
+          command: |
+            set -euo pipefail
+            export PATH="$FLUTTER_ROOT/bin:$HOME/tools/gradle-$GRADLE_VERSION/bin:$HOME/tools/kotlinc/bin:$ANDROID_HOME/platform-tools:$PATH"
+            bash scripts/local_audit.sh \
+              --work-dir /tmp/sovereign-upstream \
+              --out-dir /tmp/sovereign-out
+
+      - save_cache:
+          key: sovereign-deps-v1-{{ checksum "sovereign/apply_all.sh" }}
+          paths:
+            - /home/circleci/.pub-cache
+            - /home/circleci/.gradle/caches
+            - /home/circleci/.gradle/wrapper
+
+      - store_artifacts:
+          path: /tmp/sovereign-out
+          destination: sovereign-audit-reports
+
+workflows:
+  unsigned-audit:
+    jobs:
+      - sovereign-unsigned-audit:
+          filters:
+            branches:
+              ignore:
+                - main
+                - graphify-index

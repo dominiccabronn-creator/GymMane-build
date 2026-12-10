@@ -1,0 +1,14 @@
+# Local audit scratch workspaces and unsigned output artifacts
+.local-audit-work/
+.local-audit-out/
+upstream/
+
+# Never commit signing keys, credentials, or local device backups
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+local.properties
+.env
+.env.*

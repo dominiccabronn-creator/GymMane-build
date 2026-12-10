@@ -1,0 +1,75 @@
+# Zero-cost Codemagic Free Tier workflow (500 macOS M2 build min/month on private repos).
+# Unsigned audit & verification only — zero signing secrets, zero store publishing.
+workflows:
+  sovereign-unsigned-audit:
+    name: Sovereign Unsigned Audit (Free Tier)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.41.9
+      java: 17
+      vars:
+        GRADLE_VERSION: "8.14"
+        KOTLIN_VERSION: "2.0.21"
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+        - $HOME/sovereign-tools
+    triggering:
+      events:
+        - pull_request
+        - push
+      branch_patterns:
+        - pattern: 'audit/final-comprehensive'
+          include: true
+          source: true
+        - pattern: 'fix/*'
+          include: true
+          source: true
+        - pattern: 'chore/*'
+          include: true
+          source: true
+        - pattern: 'feature/*'
+          include: true
+          source: true
+        - pattern: 'main'
+          include: false
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Verify Android SDK 36, Gradle 8.14 & kotlinc
+        script: |
+          set -euo pipefail
+          mkdir -p "$HOME/sovereign-tools"
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          SDKMGR="$(command -v sdkmanager || echo "$SDK/cmdline-tools/latest/bin/sdkmanager")"
+          if [[ ! -f "$SDK/platforms/android-36/android.jar" || ! -x "$SDK/build-tools/36.0.0/aapt" ]]; then
+            yes | "$SDKMGR" --licenses >/dev/null || true
+            "$SDKMGR" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          fi
+
+          if [[ ! -x "$HOME/sovereign-tools/gradle-$GRADLE_VERSION/bin/gradle" ]]; then
+            curl -fsSL "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip" -o /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d "$HOME/sovereign-tools"
+            rm -f /tmp/gradle.zip
+          fi
+
+          if ! command -v kotlinc >/dev/null 2>&1 && [[ ! -x "$HOME/sovereign-tools/kotlinc/bin/kotlinc" ]]; then
+            curl -fsSL "https://github.com/JetBrains/kotlin/releases/download/v$KOTLIN_VERSION/kotlin-compiler-$KOTLIN_VERSION.zip" -o /tmp/kotlinc.zip
+            unzip -q /tmp/kotlinc.zip -d "$HOME/sovereign-tools"
+            rm -f /tmp/kotlinc.zip
+          fi
+
+      - name: Run canonical GymMane Sovereign unsigned audit
+        script: |
+          set -euo pipefail
+          export PATH="$HOME/sovereign-tools/gradle-$GRADLE_VERSION/bin:$HOME/sovereign-tools/kotlinc/bin:$PATH"
+          bash scripts/local_audit.sh \
+            --work-dir "$CM_BUILD_DIR/.local-audit-work/upstream" \
+            --out-dir "$CM_BUILD_DIR/.local-audit-out"
+    artifacts:
+      - .local-audit-out/*
