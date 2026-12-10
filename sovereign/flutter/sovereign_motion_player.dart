@@ -48,6 +48,7 @@ class SovereignMotionPlayer extends StatefulWidget {
 class _SovereignMotionPlayerState extends State<SovereignMotionPlayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const List<double> _speeds = <double>[0.5, 1.0, 1.5];
+  static const int _defaultLoops = 6;
 
   late final AnimationController _controller;
   late MotionAngle _angle;
@@ -57,6 +58,8 @@ class _SovereignMotionPlayerState extends State<SovereignMotionPlayer>
   bool _reduceMotion = false;
   bool _appPaused = false;
   int _completedLoops = 0;
+
+  int get _maxLoops => widget.loops ?? _defaultLoops;
 
   MotionTempo get _activeTempo =>
       MotionTempo.parse(widget.prescribedTempo, widget.spec.defaultTempo);
@@ -106,13 +109,13 @@ class _SovereignMotionPlayerState extends State<SovereignMotionPlayer>
     }
     if (liveChanged) {
       _playing = widget.live;
+      if (_playing) _completedLoops = 0;
     }
     if (specChanged || tempoChanged) {
       _controller.duration = _cycleDuration;
-      if (_shouldRun) {
+      if (_shouldRun && _completedLoops < _maxLoops) {
         final v = _controller.value;
-        _controller.repeat();
-        _controller.value = v;
+        _controller.forward(from: v >= 0.999 ? 0.0 : v);
       }
     }
     if (specChanged || liveChanged) {
@@ -131,13 +134,15 @@ class _SovereignMotionPlayerState extends State<SovereignMotionPlayer>
   void _onStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
     if (!_shouldRun) return;
-    final maxLoops = widget.interactive ? null : widget.loops;
-    if (maxLoops != null) {
-      _completedLoops++;
-      if (_completedLoops >= maxLoops) {
-        _controller.value = 0.0;
-        return;
+    _completedLoops++;
+    if (_completedLoops >= _maxLoops) {
+      _controller.value = 0.0;
+      if (mounted) {
+        setState(() => _playing = false);
+      } else {
+        _playing = false;
       }
+      return;
     }
     _controller.forward(from: 0.0);
   }
@@ -146,13 +151,11 @@ class _SovereignMotionPlayerState extends State<SovereignMotionPlayer>
 
   void _syncPlayback() {
     _controller.duration = _cycleDuration;
-    if (_shouldRun) {
-      if (!widget.interactive && widget.loops != null) {
-        if (_completedLoops < widget.loops! && !_controller.isAnimating) {
-          _controller.forward(from: _controller.value >= 0.999 ? 0.0 : _controller.value);
-        }
-      } else if (!_controller.isAnimating) {
-        _controller.repeat();
+    if (_shouldRun && _completedLoops < _maxLoops) {
+      if (!_controller.isAnimating) {
+        _controller.forward(
+          from: _controller.value >= 0.999 ? 0.0 : _controller.value,
+        );
       }
     } else {
       _controller.stop();
@@ -180,9 +183,8 @@ class _SovereignMotionPlayerState extends State<SovereignMotionPlayer>
     final v = _controller.value;
     setState(() => _speed = next);
     _controller.duration = _cycleDuration;
-    if (_shouldRun) {
-      _controller.repeat();
-      _controller.value = v;
+    if (_shouldRun && _completedLoops < _maxLoops) {
+      _controller.forward(from: v >= 0.999 ? 0.0 : v);
     }
   }
 

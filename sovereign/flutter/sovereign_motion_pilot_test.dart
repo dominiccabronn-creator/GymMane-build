@@ -269,5 +269,27 @@ void main() {
       expect(find.text(SovereignMotionCopy.reducedMotionBadge), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('live playback uses bounded cycles and settles cleanly for pumpAndSettle', (tester) async {
+      SovereignLocale.setMode('en');
+      final bench = SovereignMotionCatalog.byId('EIeI8Vf')!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SovereignMotionPlayer(
+                spec: bench,
+                height: 200,
+                live: true,
+                interactive: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(SovereignMotionCopy.play), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
