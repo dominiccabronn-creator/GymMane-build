@@ -3,7 +3,7 @@ name: Build Sovereign Command Center
 on:
   workflow_dispatch:
   push:
-    branches: [feature/sovereign-command-center, feature/permanent-apk-signing, main]
+    branches: [main]
     paths:
       - '.github/workflows/build-sovereign-preview.yml'
       - 'sovereign/**'
