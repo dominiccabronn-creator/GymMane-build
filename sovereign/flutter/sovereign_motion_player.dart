@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -660,26 +661,15 @@ class _SovereignMotionPainter extends CustomPainter {
     final isFront = angle == MotionAngle.front;
     final angleSpec = spec.angle(angle);
     final prop = angleSpec.prop;
+    final isDark = gc.bgRaised2.computeLuminance() < 0.35;
 
-    // 1. Studio floor & subtle horizon grid.
-    final floorY = oy + 0.895 * stageSide;
-    final gridPaint = Paint()
-      ..color = gc.border.withValues(alpha: 0.45)
-      ..strokeWidth = 1.0;
-    canvas.drawLine(Offset(12, floorY), Offset(size.width - 12, floorY), gridPaint);
-
-    final tickPaint = Paint()
-      ..color = gc.border.withValues(alpha: 0.22)
-      ..strokeWidth = 1.0;
-    for (var i = 1; i <= 5; i++) {
-      final tx = ox + (i / 6.0) * stageSide;
-      canvas.drawLine(Offset(tx, floorY - 3), Offset(tx, floorY + 3), tickPaint);
-    }
+    // 1. Studio radial lighting, subtle architectural grid & floor plane.
+    _drawStudioBackdrop(canvas, size, ox, oy, stageSide, isDark);
 
     // 2. Back-layer equipment props.
-    _drawPropBack(canvas, prop, isFront, pt, xy, u);
+    _drawPropBack(canvas, prop, isFront, pt, xy, u, isDark);
 
-    // 3. Articulated 14-joint skeleton.
+    // 3. Articulated 14-joint anatomical figure.
     final head = pt(pose.head);
     final neck = pt(pose.neck);
     final shL = pt(pose.shL);
@@ -695,87 +685,527 @@ class _SovereignMotionPainter extends CustomPainter {
     final anL = pt(pose.anL);
     final anR = pt(pose.anR);
 
-    final bodyPrimary = gc.text;
-    final bodyFar = gc.text.withValues(alpha: 0.48);
-    final limbW = u(0.038).clamp(3.0, 12.0);
-    final forearmW = u(0.030).clamp(2.4, 9.5);
-    final shinW = u(0.032).clamp(2.6, 10.0);
+    final bodyHi = isDark
+        ? Color.lerp(gc.text, Colors.white, 0.25)!
+        : Color.lerp(gc.text, Colors.white, 0.35)!;
+    final bodyMid = isDark
+        ? Color.lerp(gc.text, gc.bgRaised2, 0.16)!
+        : Color.lerp(gc.text, gc.bgRaised2, 0.10)!;
+    final bodyShade = isDark
+        ? Color.lerp(gc.text, gc.bg, 0.42)!
+        : Color.lerp(gc.text, gc.bg, 0.28)!;
+    final outline = isDark
+        ? gc.bg.withValues(alpha: 0.72)
+        : gc.text.withValues(alpha: 0.42);
+    final farHi = bodyMid.withValues(alpha: 0.56);
+    final farShade = bodyShade.withValues(alpha: 0.50);
+    final farOutline = outline.withValues(alpha: 0.45);
+    final facingRight = _inferFacingRight(head, neck, shL, wrL, hipL, knL, anL, isFront);
 
-    // Draw far limbs first in side view so near limbs read cleanly in front.
+    // Ground contact shadow beneath feet/bench.
+    final floorY = oy + 0.895 * stageSide;
+    final shadowCenterX = (anL.dx + anR.dx + hipL.dx + hipR.dx) * 0.25;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(shadowCenterX, floorY + u(0.004)),
+        width: u(isFront ? 0.34 : 0.44),
+        height: u(0.026),
+      ),
+      Paint()..color = Colors.black.withValues(alpha: isDark ? 0.30 : 0.10),
+    );
+
+    // Draw far limbs first in side view for crisp depth layering.
     if (!isFront) {
-      _drawLimb(canvas, hipR, knR, bodyFar, limbW);
-      _drawLimb(canvas, knR, anR, bodyFar, shinW);
-      _drawLimb(canvas, shR, elR, bodyFar, limbW * 0.9);
-      _drawLimb(canvas, elR, wrR, bodyFar, forearmW);
+      _drawFoot(canvas, knR, anR, facingRight, farHi, farOutline, u);
+      _drawSculptedLimb(
+        canvas,
+        hipR,
+        knR,
+        u(0.028),
+        u(0.031),
+        u(0.020),
+        farHi,
+        farShade,
+        farOutline,
+        bellyBias: facingRight ? 0.18 : -0.18,
+      );
+      _drawSculptedLimb(
+        canvas,
+        knR,
+        anR,
+        u(0.019),
+        u(0.022),
+        u(0.011),
+        farHi,
+        farShade,
+        farOutline,
+        bellyBias: facingRight ? -0.18 : 0.18,
+      );
+      _drawSculptedLimb(
+        canvas,
+        shR,
+        elR,
+        u(0.021),
+        u(0.023),
+        u(0.015),
+        farHi,
+        farShade,
+        farOutline,
+      );
+      _drawSculptedLimb(
+        canvas,
+        elR,
+        wrR,
+        u(0.015),
+        u(0.016),
+        u(0.010),
+        farHi,
+        farShade,
+        farOutline,
+      );
     }
 
-    // Torso capsule / tapered silhouette.
-    _drawTorso(canvas, neck, shL, shR, hipL, hipR, isFront, bodyPrimary, u);
+    // Sculpted anatomical torso (V-taper front or contoured ribcage/pelvis side).
+    _drawSculptedTorso(
+      canvas,
+      neck,
+      shL,
+      shR,
+      hipL,
+      hipR,
+      isFront,
+      facingRight,
+      bodyHi,
+      bodyShade,
+      outline,
+      u,
+    );
 
-    // Muscle activation glow layer (secondary first, primary on top).
+    // Sculpted near limbs (and symmetrical right limbs in front view).
+    _drawFoot(canvas, knL, anL, facingRight, bodyMid, outline, u);
+    _drawSculptedLimb(
+      canvas,
+      hipL,
+      knL,
+      u(0.030),
+      u(0.033),
+      u(0.021),
+      bodyHi,
+      bodyShade,
+      outline,
+      bellyBias: isFront ? 0.08 : (facingRight ? 0.20 : -0.20),
+    );
+    _drawSculptedLimb(
+      canvas,
+      knL,
+      anL,
+      u(0.020),
+      u(0.023),
+      u(0.011),
+      bodyHi,
+      bodyShade,
+      outline,
+      bellyBias: isFront ? -0.06 : (facingRight ? -0.20 : 0.20),
+    );
+    if (isFront) {
+      _drawFoot(canvas, knR, anR, true, bodyMid, outline, u);
+      _drawSculptedLimb(
+        canvas,
+        hipR,
+        knR,
+        u(0.030),
+        u(0.033),
+        u(0.021),
+        bodyHi,
+        bodyShade,
+        outline,
+        bellyBias: -0.08,
+      );
+      _drawSculptedLimb(
+        canvas,
+        knR,
+        anR,
+        u(0.020),
+        u(0.023),
+        u(0.011),
+        bodyHi,
+        bodyShade,
+        outline,
+        bellyBias: 0.06,
+      );
+    }
+
+    // Neck & sculpted anatomical head silhouette.
+    _drawSculptedLimb(
+      canvas,
+      neck,
+      head,
+      u(0.016),
+      u(0.014),
+      u(0.013),
+      bodyHi,
+      bodyShade,
+      outline,
+    );
+    _drawSculptedHead(
+      canvas,
+      head,
+      neck,
+      isFront,
+      facingRight,
+      bodyHi,
+      bodyShade,
+      outline,
+      u,
+    );
+
+    // Near arms (upper arm + forearm + hand).
+    _drawSculptedLimb(
+      canvas,
+      shL,
+      elL,
+      u(0.023),
+      u(0.025),
+      u(0.016),
+      bodyHi,
+      bodyShade,
+      outline,
+      bellyBias: 0.10,
+    );
+    _drawSculptedLimb(
+      canvas,
+      elL,
+      wrL,
+      u(0.016),
+      u(0.017),
+      u(0.010),
+      bodyHi,
+      bodyShade,
+      outline,
+    );
+    if (isFront) {
+      _drawSculptedLimb(
+        canvas,
+        shR,
+        elR,
+        u(0.023),
+        u(0.025),
+        u(0.016),
+        bodyHi,
+        bodyShade,
+        outline,
+        bellyBias: -0.10,
+      );
+      _drawSculptedLimb(
+        canvas,
+        elR,
+        wrR,
+        u(0.016),
+        u(0.017),
+        u(0.010),
+        bodyHi,
+        bodyShade,
+        outline,
+      );
+    }
+
+    // Anatomical muscle activation heat-map (drawn ON TOP of sculpted body
+    // with luminous coral-red primary & warm amber secondary muscle bellies).
     for (final m in spec.secondaryMuscles) {
-      _drawMuscleGlow(
+      _drawAnatomicalMuscle(
         canvas,
         m,
         gc.warn,
-        0.22 + 0.18 * eval.tension,
+        0.30 + 0.20 * eval.tension,
         isFront,
+        facingRight,
         pt,
         u,
       );
     }
     for (final m in spec.primaryMuscles) {
-      _drawMuscleGlow(
+      _drawAnatomicalMuscle(
         canvas,
         m,
         gc.danger,
-        0.34 + 0.34 * eval.tension,
+        0.46 + 0.36 * eval.tension,
         isFront,
+        facingRight,
         pt,
         u,
       );
     }
 
-    // Near limbs (or both symmetrical limbs in front view).
-    _drawLimb(canvas, hipL, knL, bodyPrimary, limbW);
-    _drawLimb(canvas, knL, anL, bodyPrimary, shinW);
-    if (isFront) {
-      _drawLimb(canvas, hipR, knR, bodyPrimary, limbW);
-      _drawLimb(canvas, knR, anR, bodyPrimary, shinW);
-    }
-
-    _drawLimb(canvas, shL, elL, bodyPrimary, limbW * 0.9);
-    _drawLimb(canvas, elL, wrL, bodyPrimary, forearmW);
-    if (isFront) {
-      _drawLimb(canvas, shR, elR, bodyPrimary, limbW * 0.9);
-      _drawLimb(canvas, elR, wrR, bodyPrimary, forearmW);
-    }
-
-    // Neck + head.
-    _drawLimb(canvas, neck, head, bodyPrimary, u(0.022).clamp(2.0, 7.0));
-    canvas.drawCircle(
-      head,
-      u(0.044).clamp(4.0, 14.0),
-      Paint()..color = bodyPrimary,
-    );
-
-    // Subtle articulated joint pins.
+    // Subtle articulated biomechanical joint pins.
+    final pinGlow = Paint()..color = gc.accent.withValues(alpha: 0.22);
     final pinFill = Paint()..color = gc.bgRaised2;
     final pinRing = Paint()
-      ..color = gc.accent.withValues(alpha: 0.7)
+      ..color = gc.accent.withValues(alpha: 0.85)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = u(0.006).clamp(0.8, 2.0);
-    final pinR = u(0.011).clamp(1.4, 3.6);
-    for (final j in <Offset>[shL, elL, hipL, knL, if (isFront) ...[shR, elR, hipR, knR]]) {
+      ..strokeWidth = u(0.0055).clamp(0.9, 2.0);
+    final pinR = u(0.010).clamp(1.5, 3.5);
+    for (final j in <Offset>[
+      shL,
+      elL,
+      hipL,
+      knL,
+      if (isFront) ...[shR, elR, hipR, knR],
+    ]) {
+      canvas.drawCircle(j, pinR * 1.8, pinGlow);
       canvas.drawCircle(j, pinR, pinFill);
       canvas.drawCircle(j, pinR, pinRing);
     }
 
-    // 4. Front-layer equipment props (bars, plates, dumbbells, cables, pedals).
-    _drawPropFront(canvas, prop, isFront, pt, xy, u);
+    // 4. Front-layer equipment props & dashed motion path guide.
+    _drawPropFront(canvas, prop, isFront, pt, xy, u, isDark);
   }
 
-  void _drawTorso(
+  bool _inferFacingRight(
+    Offset head,
+    Offset neck,
+    Offset shoulder,
+    Offset wrist,
+    Offset hip,
+    Offset knee,
+    Offset ankle,
+    bool isFront,
+  ) {
+    if (isFront) return true;
+    // Supine (bench/hip-thrust: chest up) vs prone (push-up/plank: hands on floor below shoulders).
+    final dxTorso = hip.dx - neck.dx;
+    if (dxTorso.abs() > (hip.dy - neck.dy).abs() * 0.85) {
+      final prone = wrist.dy > shoulder.dy + 6.0;
+      return prone ? dxTorso < 0 : dxTorso > 0;
+    }
+    return knee.dx >= hip.dx - 2.0 || ankle.dx >= hip.dx;
+  }
+
+  void _drawStudioBackdrop(
+    Canvas canvas,
+    Size size,
+    double ox,
+    double oy,
+    double stageSide,
+    bool isDark,
+  ) {
+    final center = Offset(size.width * 0.5, size.height * 0.44);
+    final radius = math.max(size.width, size.height) * 0.72;
+    final spotInner = isDark
+        ? Color.lerp(gc.bgRaised2, gc.accent, 0.06)!
+        : Color.lerp(gc.bgRaised2, Colors.white, 0.35)!;
+    final spotOuter = gc.bgRaised2;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = ui.Gradient.radial(
+          center,
+          radius,
+          <Color>[spotInner, spotOuter],
+        ),
+    );
+
+    // Subtle studio blueprint grid.
+    final gridPaint = Paint()
+      ..color = gc.border.withValues(alpha: isDark ? 0.16 : 0.22)
+      ..strokeWidth = 0.8;
+    final step = (stageSide / 8.0).clamp(16.0, 48.0);
+    for (double x = ox % step; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), gridPaint);
+    }
+    for (double y = oy % step; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    // Crisp horizon floor line & ruler ticks.
+    final floorY = oy + 0.895 * stageSide;
+    canvas.drawLine(
+      Offset(12, floorY),
+      Offset(size.width - 12, floorY),
+      Paint()
+        ..color = gc.border.withValues(alpha: 0.65)
+        ..strokeWidth = 1.2,
+    );
+    final tickPaint = Paint()
+      ..color = gc.border.withValues(alpha: 0.32)
+      ..strokeWidth = 1.0;
+    for (var i = 1; i <= 5; i++) {
+      final tx = ox + (i / 6.0) * stageSide;
+      canvas.drawLine(Offset(tx, floorY - 3), Offset(tx, floorY + 3), tickPaint);
+    }
+  }
+
+  /// Draws a smooth, anatomically tapered limb capsule with muscle-belly bulge,
+  /// directional studio gradient shading, and crisp contour outline.
+  void _drawSculptedLimb(
+    Canvas canvas,
+    Offset a,
+    Offset b,
+    double rStart,
+    double rMid,
+    double rEnd,
+    Color hiColor,
+    Color shadeColor,
+    Color outlineColor, {
+    double bellyBias = 0.0,
+  }) {
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 1.0) return;
+    final ux = dx / len;
+    final uy = dy / len;
+    final nx = -uy;
+    final ny = ux;
+
+    final midPos = Offset(a.dx + dx * 0.44, a.dy + dy * 0.44);
+    final leftBulge = rMid * (1.0 + bellyBias);
+    final rightBulge = rMid * (1.0 - bellyBias);
+
+    final aL = Offset(a.dx + nx * rStart, a.dy + ny * rStart);
+    final aR = Offset(a.dx - nx * rStart, a.dy - ny * rStart);
+    final bL = Offset(b.dx + nx * rEnd, b.dy + ny * rEnd);
+    final bR = Offset(b.dx - nx * rEnd, b.dy - ny * rEnd);
+    final cL = Offset(midPos.dx + nx * leftBulge, midPos.dy + ny * leftBulge);
+    final cR = Offset(midPos.dx - nx * rightBulge, midPos.dy - ny * rightBulge);
+
+    // Rounded joint caps extending slightly past centers.
+    final capA = Offset(a.dx - ux * rStart * 0.85, a.dy - uy * rStart * 0.85);
+    final capB = Offset(b.dx + ux * rEnd * 0.85, b.dy + uy * rEnd * 0.85);
+
+    final path = Path()
+      ..moveTo(aL.dx, aL.dy)
+      ..quadraticBezierTo(cL.dx, cL.dy, bL.dx, bL.dy)
+      ..quadraticBezierTo(capB.dx, capB.dy, bR.dx, bR.dy)
+      ..quadraticBezierTo(cR.dx, cR.dy, aR.dx, aR.dy)
+      ..quadraticBezierTo(capA.dx, capA.dy, aL.dx, aL.dy)
+      ..close();
+
+    final fillPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = ui.Gradient.linear(
+        Offset(midPos.dx + nx * rMid, midPos.dy + ny * rMid),
+        Offset(midPos.dx - nx * rMid, midPos.dy - ny * rMid),
+        <Color>[hiColor, shadeColor],
+      );
+    canvas.drawPath(path, fillPaint);
+
+    // Subtle internal anatomical highlight ridge.
+    canvas.drawLine(
+      Offset.lerp(a, b, 0.22)! + Offset(nx * rMid * 0.28, ny * rMid * 0.28),
+      Offset.lerp(a, b, 0.72)! + Offset(nx * rEnd * 0.22, ny * rEnd * 0.22),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.14)
+        ..strokeWidth = (rEnd * 0.28).clamp(0.7, 1.8)
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = outlineColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = (rEnd * 0.14).clamp(0.9, 1.8)
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  void _drawFoot(
+    Canvas canvas,
+    Offset knee,
+    Offset ankle,
+    bool facingRight,
+    Color color,
+    Color outline,
+    double Function(double) u,
+  ) {
+    final dir = facingRight ? 1.0 : -1.0;
+    final shoeLen = u(0.048);
+    final shoeH = u(0.017);
+    final heel = Offset(ankle.dx - dir * shoeLen * 0.28, ankle.dy + shoeH * 0.45);
+    final toe = Offset(ankle.dx + dir * shoeLen * 0.72, ankle.dy + shoeH * 0.45);
+    final topToe = Offset(ankle.dx + dir * shoeLen * 0.56, ankle.dy - shoeH * 0.28);
+    final topAnkle = Offset(ankle.dx - dir * shoeLen * 0.14, ankle.dy - shoeH * 0.45);
+    final path = Path()
+      ..moveTo(heel.dx, heel.dy)
+      ..lineTo(toe.dx, toe.dy)
+      ..quadraticBezierTo(toe.dx + dir * u(0.008), topToe.dy, topToe.dx, topToe.dy)
+      ..lineTo(topAnkle.dx, topAnkle.dy)
+      ..quadraticBezierTo(heel.dx - dir * u(0.006), ankle.dy, heel.dx, heel.dy)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = outline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1,
+    );
+  }
+
+  void _drawSculptedHead(
+    Canvas canvas,
+    Offset head,
+    Offset neck,
+    bool isFront,
+    bool facingRight,
+    Color hiColor,
+    Color shadeColor,
+    Color outlineColor,
+    double Function(double) u,
+  ) {
+    final r = u(0.042).clamp(4.0, 14.0);
+    final headPaint = Paint()
+      ..shader = ui.Gradient.radial(
+        Offset(head.dx - r * 0.28, head.dy - r * 0.30),
+        r * 1.45,
+        <Color>[hiColor, shadeColor],
+      );
+    final strokePaint = Paint()
+      ..color = outlineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    if (isFront) {
+      final oval = Rect.fromCenter(center: head, width: r * 1.88, height: r * 2.12);
+      canvas.drawOval(oval, headPaint);
+      canvas.drawOval(oval, strokePaint);
+      return;
+    }
+
+    // Subtle side-profile cranium + jawline oriented along neck->head axis.
+    final dx = head.dx - neck.dx;
+    final dy = head.dy - neck.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    final ux = len > 0.5 ? dx / len : 0.0;
+    final uy = len > 0.5 ? dy / len : -1.0;
+    final dir = facingRight ? 1.0 : -1.0;
+    final fx = -uy * dir;
+    final fy = ux * dir;
+
+    final cranium = head + Offset(ux * r * 0.14 - fx * r * 0.08, uy * r * 0.14 - fy * r * 0.08);
+    final chin = head + Offset(-ux * r * 0.55 + fx * r * 0.68, -uy * r * 0.55 + fy * r * 0.68);
+    final brow = head + Offset(ux * r * 0.36 + fx * r * 0.78, uy * r * 0.36 + fy * r * 0.78);
+
+    final path = Path()
+      ..addOval(Rect.fromCircle(center: cranium, radius: r * 0.96));
+    final jaw = Path()
+      ..moveTo(cranium.dx, cranium.dy)
+      ..lineTo(brow.dx, brow.dy)
+      ..quadraticBezierTo(
+        brow.dx + fx * r * 0.16 - ux * r * 0.35,
+        brow.dy + fy * r * 0.16 - uy * r * 0.35,
+        chin.dx,
+        chin.dy,
+      )
+      ..lineTo(neck.dx, neck.dy)
+      ..close();
+
+    canvas.drawPath(jaw, headPaint);
+    canvas.drawPath(path, headPaint);
+    canvas.drawPath(path, strokePaint);
+  }
+
+  void _drawSculptedTorso(
     Canvas canvas,
     Offset neck,
     Offset shL,
@@ -783,81 +1213,224 @@ class _SovereignMotionPainter extends CustomPainter {
     Offset hipL,
     Offset hipR,
     bool isFront,
-    Color color,
+    bool facingRight,
+    Color hiColor,
+    Color shadeColor,
+    Color outlineColor,
     double Function(double) u,
   ) {
+    final shMid = Offset.lerp(shL, shR, 0.5)!;
+    final hipMid = Offset.lerp(hipL, hipR, 0.5)!;
+
     if (isFront) {
+      final padSh = u(0.018);
+      final padHip = u(0.012);
+      final waistL = Offset.lerp(shL, hipL, 0.62)! + Offset(u(0.014), 0);
+      final waistR = Offset.lerp(shR, hipR, 0.62)! - Offset(u(0.014), 0);
+      final trapL = Offset.lerp(neck, shL, 0.55)!;
+      final trapR = Offset.lerp(neck, shR, 0.55)!;
+
       final path = Path()
-        ..moveTo(shL.dx, shL.dy)
-        ..lineTo(shR.dx, shR.dy)
-        ..lineTo(hipR.dx, hipR.dy)
-        ..lineTo(hipL.dx, hipL.dy)
+        ..moveTo(neck.dx, neck.dy)
+        ..quadraticBezierTo(trapR.dx, trapR.dy - u(0.008), shR.dx + padSh, shR.dy)
+        ..quadraticBezierTo(waistR.dx + u(0.008), waistR.dy, hipR.dx + padHip, hipR.dy)
+        ..quadraticBezierTo(hipMid.dx, hipMid.dy + u(0.022), hipL.dx - padHip, hipL.dy)
+        ..quadraticBezierTo(waistL.dx - u(0.008), waistL.dy, shL.dx - padSh, shL.dy)
+        ..quadraticBezierTo(trapL.dx, trapL.dy - u(0.008), neck.dx, neck.dy)
         ..close();
+
       canvas.drawPath(
         path,
         Paint()
-          ..color = color.withValues(alpha: 0.92)
-          ..style = PaintingStyle.fill,
+          ..shader = ui.Gradient.linear(shMid, hipMid, <Color>[hiColor, shadeColor]),
       );
+
+      // Subtle anatomical sternum & rib/pec contour lines.
+      final seam = Paint()
+        ..color = outlineColor.withValues(alpha: 0.32)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..strokeCap = StrokeCap.round;
+      final chestY = Offset.lerp(shMid, hipMid, 0.32)!;
+      canvas.drawLine(
+        Offset.lerp(shMid, hipMid, 0.14)!,
+        Offset.lerp(shMid, hipMid, 0.78)!,
+        seam,
+      );
+      canvas.drawLine(
+        Offset(shL.dx + u(0.012), chestY.dy),
+        Offset(shR.dx - u(0.012), chestY.dy),
+        seam,
+      );
+
       canvas.drawPath(
         path,
         Paint()
-          ..color = color
+          ..color = outlineColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = u(0.026).clamp(2.5, 9.0)
+          ..strokeWidth = 1.3
           ..strokeJoin = StrokeJoin.round,
       );
-    } else {
-      final hipMid = Offset((hipL.dx + hipR.dx) * 0.5, (hipL.dy + hipR.dy) * 0.5);
-      final shMid = Offset((shL.dx + shR.dx) * 0.5, (shL.dy + shR.dy) * 0.5);
-      _drawLimb(canvas, shMid, hipMid, color, u(0.068).clamp(5.5, 22.0));
-      _drawLimb(canvas, neck, shMid, color, u(0.036).clamp(3.0, 12.0));
+      return;
     }
-  }
 
-  void _drawLimb(Canvas canvas, Offset a, Offset b, Color color, double width) {
-    canvas.drawLine(
-      a,
-      b,
+    // Side view: sculpted ribcage chest + tapered waist + glute curve.
+    final dx = hipMid.dx - shMid.dx;
+    final dy = hipMid.dy - shMid.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 1.0) return;
+    final ux = dx / len;
+    final uy = dy / len;
+    // Perpendicular pointing toward chest/front side of athlete.
+    final sign = facingRight ? 1.0 : -1.0;
+    final fx = uy * sign;
+    final fy = -ux * sign;
+
+    final rib = Offset.lerp(shMid, hipMid, 0.30)!;
+    final waist = Offset.lerp(shMid, hipMid, 0.66)!;
+    final chestFront = rib + Offset(fx * u(0.056), fy * u(0.056));
+    final bellyFront = waist + Offset(fx * u(0.036), fy * u(0.036));
+    final hipFront = hipMid + Offset(fx * u(0.038), fy * u(0.038));
+    final gluteBack = hipMid - Offset(fx * u(0.044), fy * u(0.044));
+    final lumbarBack = waist - Offset(fx * u(0.026), fy * u(0.026));
+    final upperBack = rib - Offset(fx * u(0.042), fy * u(0.042));
+    final shTop = shMid - Offset(ux * u(0.020), uy * u(0.020));
+
+    final path = Path()
+      ..moveTo(shTop.dx, shTop.dy)
+      ..quadraticBezierTo(chestFront.dx, chestFront.dy, bellyFront.dx, bellyFront.dy)
+      ..quadraticBezierTo(hipFront.dx, hipFront.dy, hipMid.dx + ux * u(0.028), hipMid.dy + uy * u(0.028))
+      ..quadraticBezierTo(gluteBack.dx, gluteBack.dy, lumbarBack.dx, lumbarBack.dy)
+      ..quadraticBezierTo(upperBack.dx, upperBack.dy, shTop.dx, shTop.dy)
+      ..close();
+
+    canvas.drawPath(
+      path,
       Paint()
-        ..color = color
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round,
+        ..shader = ui.Gradient.linear(
+          chestFront,
+          upperBack,
+          <Color>[hiColor, shadeColor],
+        ),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = outlineColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3
+        ..strokeJoin = StrokeJoin.round,
     );
   }
 
-  void _drawGlowBlob(Canvas canvas, Offset center, double rx, double ry, Color color, double alpha) {
-    final outer = Rect.fromCenter(center: center, width: rx * 2.4, height: ry * 2.4);
-    final inner = Rect.fromCenter(center: center, width: rx * 1.35, height: ry * 1.35);
-    canvas.drawOval(outer, Paint()..color = color.withValues(alpha: alpha * 0.42));
-    canvas.drawOval(inner, Paint()..color = color.withValues(alpha: alpha * 0.85));
+  /// Draws a contoured anatomical muscle belly aligned to bone direction with
+  /// subtle muscle-fiber striation lines and soft outer luminance.
+  void _drawMuscleBelly(
+    Canvas canvas,
+    Offset a,
+    Offset b,
+    double radius,
+    Color color,
+    double alpha, {
+    double startFrac = 0.15,
+    double endFrac = 0.85,
+    double lateralOffset = 0.0,
+  }) {
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 1.0) return;
+    final ux = dx / len;
+    final uy = dy / len;
+    final nx = -uy;
+    final ny = ux;
+
+    final p0 = Offset(a.dx + dx * startFrac + nx * lateralOffset, a.dy + dy * startFrac + ny * lateralOffset);
+    final p1 = Offset(a.dx + dx * endFrac + nx * lateralOffset, a.dy + dy * endFrac + ny * lateralOffset);
+    final mid = Offset.lerp(p0, p1, 0.5)!;
+    final bellyLen = (endFrac - startFrac) * len;
+
+    canvas.save();
+    canvas.translate(mid.dx, mid.dy);
+    canvas.rotate(math.atan2(dy, dx));
+
+    // Outer luminous halo.
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: bellyLen * 1.18, height: radius * 2.55),
+      Paint()..color = color.withValues(alpha: (alpha * 0.34).clamp(0.0, 1.0)),
+    );
+    // Core sculpted muscle belly.
+    final coreRect = Rect.fromCenter(center: Offset.zero, width: bellyLen, height: radius * 1.65);
+    canvas.drawOval(
+      coreRect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, -radius),
+          Offset(0, radius),
+          <Color>[
+            Color.lerp(color, Colors.white, 0.22)!.withValues(alpha: alpha.clamp(0.0, 1.0)),
+            color.withValues(alpha: (alpha * 0.85).clamp(0.0, 1.0)),
+          ],
+        ),
+    );
+    // Subtle anatomical fiber striations.
+    final fiberPaint = Paint()
+      ..color = Colors.white.withValues(alpha: (alpha * 0.32).clamp(0.0, 0.45))
+      ..strokeWidth = 0.85
+      ..strokeCap = StrokeCap.round;
+    for (final oy in <double>[-radius * 0.36, 0.0, radius * 0.36]) {
+      canvas.drawLine(
+        Offset(-bellyLen * 0.32, oy),
+        Offset(bellyLen * 0.32, oy),
+        fiberPaint,
+      );
+    }
+    canvas.restore();
   }
 
-  void _drawSegmentGlow(Canvas canvas, Offset a, Offset b, double width, Color color, double alpha) {
-    canvas.drawLine(
-      a,
-      b,
-      Paint()
-        ..color = color.withValues(alpha: alpha * 0.42)
-        ..strokeWidth = width * 1.8
-        ..strokeCap = StrokeCap.round,
+  void _drawMusclePatch(
+    Canvas canvas,
+    Offset center,
+    double rx,
+    double ry,
+    double angleRad,
+    Color color,
+    double alpha,
+  ) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angleRad);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: rx * 2.5, height: ry * 2.5),
+      Paint()..color = color.withValues(alpha: (alpha * 0.34).clamp(0.0, 1.0)),
     );
-    canvas.drawLine(
-      a,
-      b,
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: rx * 1.55, height: ry * 1.55),
       Paint()
-        ..color = color.withValues(alpha: alpha * 0.85)
-        ..strokeWidth = width
-        ..strokeCap = StrokeCap.round,
+        ..shader = ui.Gradient.radial(
+          Offset(-rx * 0.18, -ry * 0.18),
+          math.max(rx, ry) * 1.1,
+          <Color>[
+            Color.lerp(color, Colors.white, 0.20)!.withValues(alpha: alpha.clamp(0.0, 1.0)),
+            color.withValues(alpha: (alpha * 0.82).clamp(0.0, 1.0)),
+          ],
+        ),
     );
+    final fiber = Paint()
+      ..color = Colors.white.withValues(alpha: (alpha * 0.28).clamp(0.0, 0.4))
+      ..strokeWidth = 0.85;
+    canvas.drawLine(Offset(-rx * 0.45, -ry * 0.20), Offset(rx * 0.45, -ry * 0.08), fiber);
+    canvas.drawLine(Offset(-rx * 0.45, ry * 0.15), Offset(rx * 0.45, ry * 0.05), fiber);
+    canvas.restore();
   }
 
-  void _drawMuscleGlow(
+  void _drawAnatomicalMuscle(
     Canvas canvas,
     String muscle,
     Color color,
     double alpha,
     bool isFront,
+    bool facingRight,
     Offset Function(RigPt) pt,
     double Function(double) u,
   ) {
@@ -876,43 +1449,87 @@ class _SovereignMotionPainter extends CustomPainter {
     final neck = pt(pose.neck);
     final shMid = Offset.lerp(shL, shR, 0.5)!;
     final hipMid = Offset.lerp(hipL, hipR, 0.5)!;
-    final w = u(0.036).clamp(3.0, 12.0);
+    final torsoAngle = math.atan2(hipMid.dy - shMid.dy, hipMid.dx - shMid.dx);
+    final sign = facingRight ? 1.0 : -1.0;
+    final torsoLen = (hipMid - shMid).distance.clamp(1.0, 9999.0);
+    final fx = ((hipMid.dy - shMid.dy) / torsoLen) * sign;
+    final fy = -((hipMid.dx - shMid.dx) / torsoLen) * sign;
 
     switch (muscle) {
       case 'chest':
-        final c = Offset.lerp(shMid, hipMid, 0.28)!;
-        _drawGlowBlob(canvas, c, u(isFront ? 0.068 : 0.042), u(0.036), color, alpha);
+        if (isFront) {
+          final cL = Offset.lerp(shL, hipMid, 0.34)!;
+          final cR = Offset.lerp(shR, hipMid, 0.34)!;
+          _drawMusclePatch(canvas, cL, u(0.036), u(0.025), 0.12, color, alpha);
+          _drawMusclePatch(canvas, cR, u(0.036), u(0.025), -0.12, color, alpha);
+        } else {
+          final c = Offset.lerp(shMid, hipMid, 0.28)! + Offset(fx * u(0.026), fy * u(0.026));
+          _drawMusclePatch(canvas, c, u(0.038), u(0.024), torsoAngle, color, alpha);
+        }
       case 'back':
-        final c = Offset.lerp(shMid, hipMid, 0.36)!;
-        _drawGlowBlob(canvas, c, u(isFront ? 0.072 : 0.045), u(0.055), color, alpha);
+        if (isFront) {
+          final cL = Offset.lerp(shL, hipL, 0.36)!;
+          final cR = Offset.lerp(shR, hipR, 0.36)!;
+          _drawMusclePatch(canvas, cL, u(0.028), u(0.048), 0.14, color, alpha);
+          _drawMusclePatch(canvas, cR, u(0.028), u(0.048), -0.14, color, alpha);
+        } else {
+          final c = Offset.lerp(shMid, hipMid, 0.35)! - Offset(fx * u(0.022), fy * u(0.022));
+          _drawMusclePatch(canvas, c, u(0.046), u(0.028), torsoAngle, color, alpha);
+        }
       case 'trapezius':
-        final c = Offset.lerp(neck, shMid, 0.6)!;
-        _drawGlowBlob(canvas, c, u(isFront ? 0.065 : 0.035), u(0.028), color, alpha);
+        final c = Offset.lerp(neck, shMid, 0.62)!;
+        _drawMusclePatch(canvas, c, u(isFront ? 0.056 : 0.032), u(0.022), isFront ? 0.0 : torsoAngle, color, alpha);
       case 'shoulders':
-        _drawGlowBlob(canvas, shL, u(0.032), u(0.032), color, alpha);
-        if (isFront) _drawGlowBlob(canvas, shR, u(0.032), u(0.032), color, alpha);
+        _drawMusclePatch(canvas, shL, u(0.026), u(0.024), 0.0, color, alpha);
+        if (isFront) _drawMusclePatch(canvas, shR, u(0.026), u(0.024), 0.0, color, alpha);
       case 'biceps':
+        _drawMuscleBelly(canvas, shL, elL, u(0.017), color, alpha, lateralOffset: u(0.005));
+        if (isFront) _drawMuscleBelly(canvas, shR, elR, u(0.017), color, alpha, lateralOffset: -u(0.005));
       case 'triceps':
-        _drawSegmentGlow(canvas, shL, elL, w, color, alpha);
-        if (isFront) _drawSegmentGlow(canvas, shR, elR, w, color, alpha);
+        _drawMuscleBelly(canvas, shL, elL, u(0.017), color, alpha, lateralOffset: -u(0.005));
+        if (isFront) _drawMuscleBelly(canvas, shR, elR, u(0.017), color, alpha, lateralOffset: u(0.005));
       case 'forearm':
-        _drawSegmentGlow(canvas, elL, wrL, w * 0.85, color, alpha);
-        if (isFront) _drawSegmentGlow(canvas, elR, wrR, w * 0.85, color, alpha);
+        _drawMuscleBelly(canvas, elL, wrL, u(0.013), color, alpha, startFrac: 0.10, endFrac: 0.72);
+        if (isFront) _drawMuscleBelly(canvas, elR, wrR, u(0.013), color, alpha, startFrac: 0.10, endFrac: 0.72);
       case 'abdomen':
-        final c = Offset.lerp(shMid, hipMid, 0.65)!;
-        _drawGlowBlob(canvas, c, u(isFront ? 0.046 : 0.038), u(0.048), color, alpha);
+        final c = Offset.lerp(shMid, hipMid, 0.64)! +
+            (isFront ? Offset.zero : Offset(fx * u(0.018), fy * u(0.018)));
+        _drawMusclePatch(canvas, c, u(isFront ? 0.034 : 0.038), u(isFront ? 0.044 : 0.022), isFront ? 0.0 : torsoAngle, color, alpha);
       case 'lowerback':
-        final c = Offset.lerp(shMid, hipMid, 0.78)!;
-        _drawGlowBlob(canvas, c, u(0.042), u(0.036), color, alpha);
+        final c = Offset.lerp(shMid, hipMid, 0.76)! -
+            (isFront ? Offset.zero : Offset(fx * u(0.020), fy * u(0.020)));
+        _drawMusclePatch(canvas, c, u(0.034), u(0.022), isFront ? 0.0 : torsoAngle, color, alpha);
       case 'glutes':
-        _drawGlowBlob(canvas, hipMid, u(isFront ? 0.065 : 0.046), u(0.040), color, alpha);
+        final c = hipMid - (isFront ? Offset.zero : Offset(fx * u(0.022), fy * u(0.022)));
+        _drawMusclePatch(canvas, c, u(isFront ? 0.052 : 0.036), u(0.030), 0.0, color, alpha);
       case 'quads':
+        _drawMuscleBelly(canvas, hipL, knL, u(0.024), color, alpha, startFrac: 0.14, endFrac: 0.86, lateralOffset: isFront ? 0.0 : u(0.006 * sign));
+        if (isFront) _drawMuscleBelly(canvas, hipR, knR, u(0.024), color, alpha, startFrac: 0.14, endFrac: 0.86);
       case 'hamstrings':
-        _drawSegmentGlow(canvas, hipL, knL, w * 1.05, color, alpha);
-        if (isFront) _drawSegmentGlow(canvas, hipR, knR, w * 1.05, color, alpha);
+        _drawMuscleBelly(canvas, hipL, knL, u(0.022), color, alpha, startFrac: 0.16, endFrac: 0.84, lateralOffset: isFront ? 0.0 : -u(0.007 * sign));
+        if (isFront) _drawMuscleBelly(canvas, hipR, knR, u(0.022), color, alpha, startFrac: 0.16, endFrac: 0.84);
       case 'calves':
-        _drawSegmentGlow(canvas, knL, anL, w * 0.9, color, alpha);
-        if (isFront) _drawSegmentGlow(canvas, knR, anR, w * 0.9, color, alpha);
+        _drawMuscleBelly(canvas, knL, anL, u(0.017), color, alpha, startFrac: 0.12, endFrac: 0.70, lateralOffset: isFront ? 0.0 : -u(0.005 * sign));
+        if (isFront) _drawMuscleBelly(canvas, knR, anR, u(0.017), color, alpha, startFrac: 0.12, endFrac: 0.70);
+    }
+  }
+
+  void _drawDashedLine(Canvas canvas, Offset a, Offset b, Paint paint, double dash, double gap) {
+    final dx = b.dx - a.dx;
+    final dy = b.dy - a.dy;
+    final len = math.sqrt(dx * dx + dy * dy);
+    if (len < 1.0) return;
+    final ux = dx / len;
+    final uy = dy / len;
+    var dist = 0.0;
+    while (dist < len) {
+      final next = math.min(dist + dash, len);
+      canvas.drawLine(
+        Offset(a.dx + ux * dist, a.dy + uy * dist),
+        Offset(a.dx + ux * next, a.dy + uy * next),
+        paint,
+      );
+      dist += dash + gap;
     }
   }
 
@@ -923,52 +1540,64 @@ class _SovereignMotionPainter extends CustomPainter {
     Offset Function(RigPt) pt,
     Offset Function(double, double) xy,
     double Function(double) u,
+    bool isDark,
   ) {
     final metal = Paint()
-      ..color = gc.textTertiary.withValues(alpha: 0.55)
-      ..strokeWidth = u(0.018).clamp(2.0, 6.0)
+      ..color = gc.textTertiary.withValues(alpha: isDark ? 0.65 : 0.55)
+      ..strokeWidth = u(0.019).clamp(2.2, 6.5)
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     final pad = Paint()
-      ..color = gc.border.withValues(alpha: 0.9)
-      ..strokeWidth = u(0.030).clamp(3.0, 9.0)
+      ..color = Color.lerp(gc.border, gc.textTertiary, 0.25)!
+      ..strokeWidth = u(0.032).clamp(3.5, 10.0)
       ..strokeCap = StrokeCap.round;
+    final padRim = Paint()
+      ..color = Colors.white.withValues(alpha: isDark ? 0.12 : 0.24)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+
+    void drawPad(Offset a, Offset b) {
+      canvas.drawLine(a, b, pad);
+      canvas.drawLine(a + const Offset(0, -1.5), b + const Offset(0, -1.5), padRim);
+    }
 
     switch (prop) {
       case MotionProp.flatBenchBarbell:
       case MotionProp.flatBenchDumbbells:
         if (!isFront) {
-          canvas.drawLine(xy(0.22, 0.67), xy(0.67, 0.67), pad);
+          drawPad(xy(0.22, 0.67), xy(0.67, 0.67));
           canvas.drawLine(xy(0.28, 0.68), xy(0.28, 0.89), metal);
           canvas.drawLine(xy(0.60, 0.68), xy(0.60, 0.89), metal);
+          canvas.drawLine(xy(0.24, 0.89), xy(0.32, 0.89), metal);
+          canvas.drawLine(xy(0.56, 0.89), xy(0.64, 0.89), metal);
         } else {
-          canvas.drawLine(xy(0.41, 0.65), xy(0.59, 0.65), pad);
+          drawPad(xy(0.41, 0.65), xy(0.59, 0.65));
           canvas.drawLine(xy(0.50, 0.66), xy(0.50, 0.89), metal);
         }
       case MotionProp.inclineBenchBarbell:
         if (!isFront) {
-          canvas.drawLine(xy(0.26, 0.43), xy(0.54, 0.70), pad);
-          canvas.drawLine(xy(0.54, 0.70), xy(0.67, 0.70), pad);
+          drawPad(xy(0.26, 0.43), xy(0.54, 0.70));
+          drawPad(xy(0.54, 0.70), xy(0.67, 0.70));
           canvas.drawLine(xy(0.35, 0.53), xy(0.35, 0.89), metal);
           canvas.drawLine(xy(0.61, 0.71), xy(0.61, 0.89), metal);
         } else {
           canvas.drawLine(xy(0.42, 0.44), xy(0.42, 0.72), metal);
           canvas.drawLine(xy(0.58, 0.44), xy(0.58, 0.72), metal);
-          canvas.drawLine(xy(0.42, 0.72), xy(0.58, 0.72), pad);
+          drawPad(xy(0.42, 0.72), xy(0.58, 0.72));
         }
       case MotionProp.floorMat:
-        canvas.drawLine(xy(0.12, 0.885), xy(0.90, 0.885), pad);
+        drawPad(xy(0.12, 0.885), xy(0.90, 0.885));
       case MotionProp.latPulldown:
         if (!isFront) {
           canvas.drawLine(xy(0.38, 0.08), xy(0.38, 0.89), metal);
           canvas.drawLine(xy(0.38, 0.08), xy(0.50, 0.08), metal);
-          canvas.drawLine(xy(0.41, 0.72), xy(0.59, 0.72), pad);
+          drawPad(xy(0.41, 0.72), xy(0.59, 0.72));
           canvas.drawLine(xy(0.50, 0.73), xy(0.50, 0.89), metal);
         } else {
           canvas.drawLine(xy(0.22, 0.08), xy(0.78, 0.08), metal);
           canvas.drawLine(xy(0.22, 0.08), xy(0.22, 0.89), metal);
           canvas.drawLine(xy(0.78, 0.08), xy(0.78, 0.89), metal);
-          canvas.drawLine(xy(0.41, 0.72), xy(0.59, 0.72), pad);
+          drawPad(xy(0.41, 0.72), xy(0.59, 0.72));
         }
       case MotionProp.pullupBar:
         canvas.drawLine(xy(0.20, 0.13), xy(0.80, 0.13), metal);
@@ -977,10 +1606,10 @@ class _SovereignMotionPainter extends CustomPainter {
       case MotionProp.seatedCableRow:
         if (!isFront) {
           canvas.drawLine(xy(0.20, 0.25), xy(0.20, 0.89), metal);
-          canvas.drawLine(xy(0.48, 0.74), xy(0.75, 0.74), pad);
+          drawPad(xy(0.48, 0.74), xy(0.75, 0.74));
           canvas.drawLine(xy(0.28, 0.70), xy(0.28, 0.89), metal);
         } else {
-          canvas.drawLine(xy(0.42, 0.72), xy(0.58, 0.72), pad);
+          drawPad(xy(0.42, 0.72), xy(0.58, 0.72));
         }
       case MotionProp.cablePushdown:
         if (!isFront) {
@@ -991,7 +1620,7 @@ class _SovereignMotionPainter extends CustomPainter {
         }
       case MotionProp.legPressMachine:
         if (!isFront) {
-          canvas.drawLine(xy(0.22, 0.57), xy(0.47, 0.78), pad);
+          drawPad(xy(0.22, 0.57), xy(0.47, 0.78));
           canvas.drawLine(xy(0.48, 0.78), xy(0.82, 0.34), metal);
           canvas.drawLine(xy(0.34, 0.70), xy(0.34, 0.89), metal);
           canvas.drawLine(xy(0.76, 0.42), xy(0.76, 0.89), metal);
@@ -1002,69 +1631,70 @@ class _SovereignMotionPainter extends CustomPainter {
       case MotionProp.legExtensionMachine:
       case MotionProp.seatedLegCurlMachine:
         if (!isFront) {
-          canvas.drawLine(xy(0.33, 0.38), xy(0.38, 0.67), pad);
-          canvas.drawLine(xy(0.38, 0.68), xy(0.61, 0.68), pad);
+          drawPad(xy(0.33, 0.38), xy(0.38, 0.67));
+          drawPad(xy(0.38, 0.68), xy(0.61, 0.68));
           canvas.drawLine(xy(0.44, 0.69), xy(0.44, 0.89), metal);
         } else {
-          canvas.drawLine(xy(0.39, 0.68), xy(0.61, 0.68), pad);
+          drawPad(xy(0.39, 0.68), xy(0.61, 0.68));
         }
       case MotionProp.hipThrustBench:
         if (!isFront) {
-          canvas.drawLine(xy(0.16, 0.59), xy(0.37, 0.59), pad);
+          drawPad(xy(0.16, 0.59), xy(0.37, 0.59));
           canvas.drawLine(xy(0.20, 0.60), xy(0.20, 0.89), metal);
           canvas.drawLine(xy(0.34, 0.60), xy(0.34, 0.89), metal);
         } else {
-          canvas.drawLine(xy(0.30, 0.56), xy(0.70, 0.56), pad);
+          drawPad(xy(0.30, 0.56), xy(0.70, 0.56));
         }
       case MotionProp.splitSquatBench:
         if (!isFront) {
-          canvas.drawLine(xy(0.68, 0.68), xy(0.88, 0.68), pad);
+          drawPad(xy(0.68, 0.68), xy(0.88, 0.68));
           canvas.drawLine(xy(0.72, 0.69), xy(0.72, 0.89), metal);
           canvas.drawLine(xy(0.84, 0.69), xy(0.84, 0.89), metal);
         }
       case MotionProp.calfRaiseBlock:
-        canvas.drawRect(
-          Rect.fromPoints(xy(0.42, 0.855), xy(0.58, 0.895)),
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromPoints(xy(0.42, 0.855), xy(0.58, 0.895)),
+            const Radius.circular(3),
+          ),
           Paint()..color = gc.border,
         );
       case MotionProp.treadmill:
-        canvas.drawLine(xy(0.18, 0.86), xy(0.76, 0.86), pad);
+        drawPad(xy(0.18, 0.86), xy(0.76, 0.86));
         if (!isFront) {
           canvas.drawLine(xy(0.73, 0.86), xy(0.79, 0.44), metal);
-          canvas.drawLine(xy(0.74, 0.44), xy(0.84, 0.42), pad);
+          drawPad(xy(0.74, 0.44), xy(0.84, 0.42));
         }
-        // Animated belt ticks driven by cycleProgress.
         final phase = eval.cycleProgress;
         for (var i = 0; i < 6; i++) {
           final frac = ((i / 6.0) - phase) % 1.0;
           final f = frac < 0 ? frac + 1.0 : frac;
           final bx = 0.20 + f * 0.54;
           canvas.drawLine(
-            xy(bx, 0.855),
-            xy(bx, 0.875),
+            xy(bx, 0.852),
+            xy(bx, 0.876),
             Paint()
-              ..color = gc.accent.withValues(alpha: 0.55)
+              ..color = gc.accent.withValues(alpha: 0.65)
               ..strokeWidth = 2.0,
           );
         }
       case MotionProp.stationaryBike:
         if (!isFront) {
-          // Saddle post, main frame, handlebar post, flywheel.
           canvas.drawLine(xy(0.41, 0.59), xy(0.44, 0.86), metal);
-          canvas.drawLine(xy(0.37, 0.58), xy(0.45, 0.58), pad);
+          drawPad(xy(0.37, 0.58), xy(0.45, 0.58));
           canvas.drawLine(xy(0.44, 0.77), xy(0.74, 0.77), metal);
           canvas.drawLine(xy(0.74, 0.77), xy(0.72, 0.39), metal);
-          canvas.drawLine(xy(0.68, 0.38), xy(0.77, 0.38), pad);
+          drawPad(xy(0.68, 0.38), xy(0.77, 0.38));
           canvas.drawCircle(
             xy(0.76, 0.77),
             u(0.10),
             Paint()
-              ..color = gc.border.withValues(alpha: 0.7)
+              ..color = gc.border.withValues(alpha: 0.75)
               ..style = PaintingStyle.stroke
               ..strokeWidth = u(0.020).clamp(2.0, 6.0),
           );
         } else {
-          canvas.drawLine(xy(0.39, 0.40), xy(0.61, 0.40), pad);
+          drawPad(xy(0.39, 0.40), xy(0.61, 0.40));
           canvas.drawLine(xy(0.50, 0.40), xy(0.50, 0.88), metal);
         }
       case MotionProp.squatBarbell:
@@ -1084,50 +1714,60 @@ class _SovereignMotionPainter extends CustomPainter {
     Offset Function(RigPt) pt,
     Offset Function(double, double) xy,
     double Function(double) u,
+    bool isDark,
   ) {
     final wrL = pt(pose.wrL);
     final wrR = pt(pose.wrR);
     final barPaint = Paint()
-      ..color = gc.accent
+      ..color = Color.lerp(gc.text, gc.accent, 0.55)!
       ..strokeWidth = u(0.015).clamp(2.0, 5.0)
       ..strokeCap = StrokeCap.round;
-    final plateFill = Paint()..color = gc.accent.withValues(alpha: 0.28);
+    final plateFill = Paint()
+      ..color = isDark
+          ? Color.lerp(gc.bgRaised, gc.textTertiary, 0.38)!
+          : Color.lerp(gc.bgRaised2, gc.textSecondary, 0.25)!;
     final plateEdge = Paint()
       ..color = gc.accent
       ..style = PaintingStyle.stroke
       ..strokeWidth = u(0.010).clamp(1.4, 3.0);
+    final plateInnerRing = Paint()
+      ..color = Colors.white.withValues(alpha: isDark ? 0.24 : 0.40)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
     final cablePaint = Paint()
-      ..color = gc.accent.withValues(alpha: 0.8)
-      ..strokeWidth = u(0.008).clamp(1.2, 2.5);
+      ..color = gc.accent.withValues(alpha: 0.85)
+      ..strokeWidth = u(0.008).clamp(1.3, 2.5);
 
     void drawBarbell(Offset left, Offset right) {
       if (isFront) {
         final extL = Offset(left.dx - u(0.12), left.dy);
         final extR = Offset(right.dx + u(0.12), right.dy);
         canvas.drawLine(extL, extR, barPaint);
-        final pw = u(0.022);
-        final ph = u(0.095);
+        final pw = u(0.024);
+        final ph = u(0.102);
         for (final px in <double>[extL.dx + u(0.025), extR.dx - u(0.025)]) {
           final r = Rect.fromCenter(
             center: Offset(px, left.dy),
             width: pw,
             height: ph,
           );
-          canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), plateFill);
-          canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3)), plateEdge);
+          canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3.5)), plateFill);
+          canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(3.5)), plateEdge);
         }
       } else {
         final mid = Offset.lerp(left, right, 0.5)!;
-        canvas.drawCircle(mid, u(0.052), plateFill);
-        canvas.drawCircle(mid, u(0.052), plateEdge);
-        canvas.drawCircle(mid, u(0.014), Paint()..color = gc.accent);
+        final pr = u(0.056);
+        canvas.drawCircle(mid, pr, plateFill);
+        canvas.drawCircle(mid, pr, plateEdge);
+        canvas.drawCircle(mid, pr * 0.64, plateInnerRing);
+        canvas.drawCircle(mid, u(0.015), Paint()..color = gc.accent);
       }
     }
 
     void drawDumbbell(Offset wrist) {
-      final r = Rect.fromCenter(center: wrist, width: u(0.072), height: u(0.026));
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), plateFill);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(4)), plateEdge);
+      final r = Rect.fromCenter(center: wrist, width: u(0.074), height: u(0.028));
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)), plateFill);
+      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)), plateEdge);
     }
 
     switch (prop) {
@@ -1150,13 +1790,20 @@ class _SovereignMotionPainter extends CustomPainter {
             pt(angleSpec.end.wrR),
             0.5,
           )!;
-          canvas.drawLine(
+          _drawDashedLine(
+            canvas,
             startMid,
             endMid,
             Paint()
-              ..color = gc.accent.withValues(alpha: 0.25)
-              ..strokeWidth = 1.5,
+              ..color = gc.accent.withValues(alpha: 0.52)
+              ..strokeWidth = 1.6
+              ..strokeCap = StrokeCap.round,
+            5.0,
+            4.0,
           );
+          final beacon = Paint()..color = gc.accent.withValues(alpha: 0.78);
+          canvas.drawCircle(startMid, u(0.009).clamp(1.8, 3.5), beacon);
+          canvas.drawCircle(endMid, u(0.009).clamp(1.8, 3.5), beacon);
         }
         drawBarbell(wrL, wrR);
       case MotionProp.hipThrustBench:
