@@ -15,7 +15,8 @@ shutil.copyfile(source / "android/ObservedRecovery.kt", root / (native + "Observ
 bridge = native + "SovereignHeartBridge.kt"
 replace(bridge, '                    "events" -> {', '''                    "recoveryWindow" -> {
                         val id = call.argument<Number>("id")?.toLong() ?: error("Missing ID")
-                        result.success(recoveryWindow(id, call.argument<String>("key") ?: ""))
+                        val key = call.argument<String>("key") ?: ""
+                        runDb(result) { recoveryWindow(id, key) }
                     }
                     "events" -> {''')
 replace(bridge, "    private fun events(id: Long): String {", '''    private fun recoveryWindow(id: Long, key: String): Map<String, Any?>? {
@@ -68,15 +69,9 @@ replace(link, "  static Future<Map<dynamic, dynamic>?> setWindow(WorkoutSession 
   }
 
   static Future<Map<dynamic, dynamic>?> setWindow(WorkoutSession s) async {""")
-panel = "lib/screens/sovereign_workout_panel.dart"
-replace(panel, "  Map<dynamic, dynamic>? _window;", "  Map<dynamic, dynamic>? _window;\n  Map<dynamic, dynamic>? _recovery;")
-replace(panel, "      _window = null;", "      _window = null;\n      _recovery = null;")
-replace(panel, "      final window = await SovereignWorkoutLink.setWindow(widget.session);", "      final window = await SovereignWorkoutLink.setWindow(widget.session);\n      final recovery = await SovereignWorkoutLink.recoveryWindow(widget.session);")
-replace(panel, "        _window = window;", "        _window = window;\n        _recovery = recovery;")
-replace(panel, "        if (bpm == null) const Text(SovereignCopy.missingSignal),", """        if (bpm == null) const Text(SovereignCopy.missingSignal),
-            if (bpm != null && ceiling != null && bpm >= ceiling)
-              const Text('Smart Rest: pulse is at or above your configured ceiling. Consider additional rest; this is not a clearance to train.'),
-            if (_recovery != null) ...[
-              Text('Observed pulse: ${_recovery!['endBpm']} → ${_recovery!['afterBpm']} BPM (about 60s after the explicit set timer).'),
-              const Text('Interpret only if you rested throughout the interval. This is not a clinical recovery test and cannot determine muscular readiness.'),
-            ],""")
+for src, dst in [
+    ("flutter/smart_rest_advisor.dart", "lib/services/smart_rest_advisor.dart"),
+    ("flutter/smart_rest_advisor_test.dart", "test/smart_rest_advisor_test.dart"),
+]:
+    assert not (root / dst).exists()
+    shutil.copyfile(source / src, root / dst)

@@ -143,8 +143,8 @@ replace(editor, """                    _progressRow(sheet, gc, ex),
                   ],
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(SovereignRoutineCopy.exactPlan),
-                    subtitle: const Text(SovereignRoutineCopy.exactHelp),
+                    title: Text(SovereignRoutineCopy.exactPlan),
+                    subtitle: Text(SovereignRoutineCopy.exactHelp),
                     value: routine.exactPlan,
                     onChanged: (v) => fit.setRoutineExactPlan(routine.id, v),
                   ),""")

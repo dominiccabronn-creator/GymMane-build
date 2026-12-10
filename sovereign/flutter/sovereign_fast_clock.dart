@@ -1,6 +1,12 @@
+import '../l10n/sovereign_locale.dart';
+
 /// Pure fasting clock: derives elapsed time from persisted instants, not ticks.
 class SovereignFastClock {
-  static const startRangeHint = 'Alege o oră din ultimele 48 h, nu din viitor.';
+  static String get startRangeHint => SovereignLocale.pick(
+        'Alege o oră din ultimele 48 h, nu din viitor.',
+        'Choose a timestamp within the last 48 hours, not in the future.',
+      );
+
   static ({Duration elapsed, Duration remaining, Duration over16, Duration overGoal}) at(
       DateTime start, DateTime now, int goalHours) {
     final raw = now.difference(start);

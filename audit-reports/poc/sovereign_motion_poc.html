@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>GymMane Sovereign — Procedural 2D Exercise Animation Engine PoC</title>
+<style>
+  :root { --bg:#0c0b0a; --card:#171513; --border:#2b2723; --text:#f3efe9; --muted:#9e978d; --pri:#e85d4a; --sec:#e09f3e; --accent:#f5c65c; }
+  body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); padding:20px; }
+  h1 { font-size:20px; margin:0 0 6px; }
+  p.sub { color:var(--muted); margin:0 0 18px; font-size:13px; }
+  .wrap { display:grid; grid-template-columns:280px 1fr; gap:18px; max-width:1100px; }
+  @media(max-width:760px){ .wrap { grid-template-columns:1fr; } }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .item { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 12px; cursor:pointer; text-align:left; color:var(--text); }
+  .item.active { border-color:var(--accent); background:#211d18; }
+  .item small { display:block; color:var(--muted); font-size:11px; margin-top:2px; }
+  .stage { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+  button, select { background:#24201c; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 12px; cursor:pointer; font-size:13px; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  canvas { width:100%; max-width:460px; height:auto; aspect-ratio:1/1; background:#0e0d0c; border-radius:12px; border:1px solid var(--border); display:block; }
+  .meta { display:flex; gap:14px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--muted); }
+  .badge { padding:3px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+  .b-pri { background:rgba(232,93,74,.2); color:var(--pri); }
+  .b-sec { background:rgba(224,159,62,.2); color:var(--sec); }
+  .b-uni { background:rgba(245,198,92,.2); color:var(--accent); }
+  .tempo { margin-top:10px; font-family:monospace; font-size:13px; color:var(--accent); }
+</style>
+</head>
+<body>
+<h1>GymMane Sovereign — Exercise Animation Engine PoC (Offline 2D Rig)</h1>
+<p class="sub">8 representative exercises · Shared 14-joint anatomical skeleton · Front/Side views · Tempo · Muscle highlights · 0 external dependencies · Total JSON payload: 10,524 bytes (~1316 B/exercise)</p>
+<div class="wrap">
+  <div class="list" id="list"></div>
+  <div class="stage">
+    <canvas id="cv" width="460" height="460"></canvas>
+    <div class="tempo" id="tempoBar"></div>
+    <div class="row">
+      <button id="playBtn" class="on">Pause</button>
+      <button id="viewBtn">View: Side</button>
+      <button id="spd05">0.5x</button>
+      <button id="spd10" class="on">1.0x</button>
+      <button id="spd15">1.5x</button>
+      <button id="startPose">Start Pose</button>
+      <button id="endPose">End Pose</button>
+    </div>
+    <div class="row">
+      <label style="font-size:12px;color:var(--muted)">Scrub:</label>
+      <input id="scrub" type="range" min="0" max="100" value="0" style="flex:1"/>
+    </div>
+    <div class="meta" id="meta"></div>
+  </div>
+</div>
+<script>
+const EXERCISES = [{"id": "EIeI8Vf", "slug": "bench-press", "name": "Barbell Bench Press", "equipment": "Barbell + Flat Bench", "unilateral": false, "static": false, "tempo": [3, 1, 1, 0], "primary": ["chest"], "secondary": ["triceps", "front_delts"], "side": {"start": {"head": [0.24, 0.6], "neck": [0.3, 0.62], "shL": [0.34, 0.62], "shR": [0.34, 0.62], "elL": [0.35, 0.46], "elR": [0.35, 0.46], "wrL": [0.35, 0.3], "wrR": [0.35, 0.3], "hipL": [0.58, 0.64], "hipR": [0.58, 0.64], "knL": [0.74, 0.65], "knR": [0.74, 0.65], "anL": [0.76, 0.86], "anR": [0.76, 0.86]}, "end": {"head": [0.24, 0.6], "neck": [0.3, 0.62], "shL": [0.34, 0.62], "shR": [0.34, 0.62], "elL": [0.42, 0.72], "elR": [0.42, 0.72], "wrL": [0.37, 0.54], "wrR": [0.37, 0.54], "hipL": [0.58, 0.64], "hipR": [0.58, 0.64], "knL": [0.74, 0.65], "knR": [0.74, 0.65], "anL": [0.76, 0.86], "anR": [0.76, 0.86]}, "prop": "bench_barbell_side"}, "front": {"start": {"head": [0.5, 0.56], "neck": [0.5, 0.6], "shL": [0.4, 0.61], "shR": [0.6, 0.61], "elL": [0.36, 0.44], "elR": [0.64, 0.44], "wrL": [0.33, 0.28], "wrR": [0.67, 0.28], "hipL": [0.44, 0.7], "hipR": [0.56, 0.7], "knL": [0.4, 0.78], "knR": [0.6, 0.78], "anL": [0.38, 0.88], "anR": [0.62, 0.88]}, "end": {"head": [0.5, 0.56], "neck": [0.5, 0.6], "shL": [0.4, 0.61], "shR": [0.6, 0.61], "elL": [0.28, 0.64], "elR": [0.72, 0.64], "wrL": [0.33, 0.52], "wrR": [0.67, 0.52], "hipL": [0.44, 0.7], "hipR": [0.56, 0.7], "knL": [0.4, 0.78], "knR": [0.6, 0.78], "anL": [0.38, 0.88], "anR": [0.62, 0.88]}, "prop": "bench_barbell_front"}}, {"id": "qXTaZnJ", "slug": "barbell-full-squat", "name": "Barbell Squat", "equipment": "Barbell", "unilateral": false, "static": false, "tempo": [3, 1, 1, 1], "primary": ["quads", "glutes"], "secondary": ["hamstrings", "core"], "side": {"start": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.5, 0.26], "shR": [0.5, 0.26], "elL": [0.56, 0.36], "elR": [0.56, 0.36], "wrL": [0.48, 0.25], "wrR": [0.48, 0.25], "hipL": [0.5, 0.5], "hipR": [0.5, 0.5], "knL": [0.51, 0.7], "knR": [0.51, 0.7], "anL": [0.5, 0.88], "anR": [0.5, 0.88]}, "end": {"head": [0.44, 0.38], "neck": [0.46, 0.43], "shL": [0.47, 0.45], "shR": [0.47, 0.45], "elL": [0.54, 0.55], "elR": [0.54, 0.55], "wrL": [0.46, 0.44], "wrR": [0.46, 0.44], "hipL": [0.6, 0.68], "hipR": [0.6, 0.68], "knL": [0.4, 0.68], "knR": [0.4, 0.68], "anL": [0.5, 0.88], "anR": [0.5, 0.88]}, "prop": "squat_barbell_side"}, "front": {"start": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.41, 0.27], "shR": [0.59, 0.27], "elL": [0.34, 0.36], "elR": [0.66, 0.36], "wrL": [0.31, 0.26], "wrR": [0.69, 0.26], "hipL": [0.44, 0.5], "hipR": [0.56, 0.5], "knL": [0.43, 0.7], "knR": [0.57, 0.7], "anL": [0.42, 0.88], "anR": [0.58, 0.88]}, "end": {"head": [0.5, 0.38], "neck": [0.5, 0.44], "shL": [0.41, 0.47], "shR": [0.59, 0.47], "elL": [0.34, 0.55], "elR": [0.66, 0.55], "wrL": [0.31, 0.46], "wrR": [0.69, 0.46], "hipL": [0.44, 0.68], "hipR": [0.56, 0.68], "knL": [0.36, 0.68], "knR": [0.64, 0.68], "anL": [0.42, 0.88], "anR": [0.58, 0.88]}, "prop": "squat_barbell_front"}}, {"id": "ila4NZS", "slug": "deadlift", "name": "Deadlift", "equipment": "Barbell", "unilateral": false, "static": false, "tempo": [2, 1, 1, 1], "primary": ["hamstrings", "glutes", "lower_back"], "secondary": ["back", "quads"], "side": {"start": {"head": [0.32, 0.42], "neck": [0.38, 0.46], "shL": [0.41, 0.49], "shR": [0.41, 0.49], "elL": [0.41, 0.64], "elR": [0.41, 0.64], "wrL": [0.41, 0.78], "wrR": [0.41, 0.78], "hipL": [0.62, 0.58], "hipR": [0.62, 0.58], "knL": [0.46, 0.72], "knR": [0.46, 0.72], "anL": [0.5, 0.88], "anR": [0.5, 0.88]}, "end": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.5, 0.27], "shR": [0.5, 0.27], "elL": [0.49, 0.42], "elR": [0.49, 0.42], "wrL": [0.47, 0.54], "wrR": [0.47, 0.54], "hipL": [0.51, 0.5], "hipR": [0.51, 0.5], "knL": [0.5, 0.7], "knR": [0.5, 0.7], "anL": [0.5, 0.88], "anR": [0.5, 0.88]}, "prop": "deadlift_barbell_side"}, "front": {"start": {"head": [0.5, 0.42], "neck": [0.5, 0.47], "shL": [0.41, 0.5], "shR": [0.59, 0.5], "elL": [0.4, 0.64], "elR": [0.6, 0.64], "wrL": [0.4, 0.78], "wrR": [0.6, 0.78], "hipL": [0.44, 0.58], "hipR": [0.56, 0.58], "knL": [0.43, 0.72], "knR": [0.57, 0.72], "anL": [0.44, 0.88], "anR": [0.56, 0.88]}, "end": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.41, 0.27], "shR": [0.59, 0.27], "elL": [0.39, 0.42], "elR": [0.61, 0.42], "wrL": [0.4, 0.54], "wrR": [0.6, 0.54], "hipL": [0.44, 0.5], "hipR": [0.56, 0.5], "knL": [0.44, 0.7], "knR": [0.56, 0.7], "anL": [0.44, 0.88], "anR": [0.56, 0.88]}, "prop": "deadlift_barbell_front"}}, {"id": "NbVPDMW", "slug": "bicep-curl", "name": "Dumbbell Biceps Curl", "equipment": "Dumbbells", "unilateral": false, "static": false, "tempo": [2, 0, 1, 1], "primary": ["biceps"], "secondary": ["forearms"], "side": {"start": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.5, 0.27], "shR": [0.5, 0.27], "elL": [0.51, 0.43], "elR": [0.51, 0.43], "wrL": [0.49, 0.58], "wrR": [0.49, 0.58], "hipL": [0.5, 0.52], "hipR": [0.5, 0.52], "knL": [0.5, 0.7], "knR": [0.5, 0.7], "anL": [0.5, 0.88], "anR": [0.5, 0.88]}, "end": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.5, 0.27], "shR": [0.5, 0.27], "elL": [0.49, 0.43], "elR": [0.49, 0.43], "wrL": [0.42, 0.31], "wrR": [0.42, 0.31], "hipL": [0.5, 0.52], "hipR": [0.5, 0.52], "knL": [0.5, 0.7], "knR": [0.5, 0.7], "anL": [0.5, 0.88], "anR": [0.5, 0.88]}, "prop": "dumbbells"}, "front": {"start": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.41, 0.27], "shR": [0.59, 0.27], "elL": [0.39, 0.43], "elR": [0.61, 0.43], "wrL": [0.38, 0.58], "wrR": [0.62, 0.58], "hipL": [0.45, 0.52], "hipR": [0.55, 0.52], "knL": [0.45, 0.7], "knR": [0.55, 0.7], "anL": [0.45, 0.88], "anR": [0.55, 0.88]}, "end": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.41, 0.27], "shR": [0.59, 0.27], "elL": [0.39, 0.43], "elR": [0.61, 0.43], "wrL": [0.4, 0.31], "wrR": [0.6, 0.31], "hipL": [0.45, 0.52], "hipR": [0.55, 0.52], "knL": [0.45, 0.7], "knR": [0.55, 0.7], "anL": [0.45, 0.88], "anR": [0.55, 0.88]}, "prop": "dumbbells"}}, {"id": "RVwzP10", "slug": "cable-pulldown", "name": "Lat Pulldown", "equipment": "Cable Machine + Lat Bar", "unilateral": false, "static": false, "tempo": [2, 0, 1, 1], "primary": ["back"], "secondary": ["biceps", "shoulders"], "side": {"start": {"head": [0.5, 0.36], "neck": [0.5, 0.42], "shL": [0.5, 0.45], "shR": [0.5, 0.45], "elL": [0.47, 0.3], "elR": [0.47, 0.3], "wrL": [0.46, 0.16], "wrR": [0.46, 0.16], "hipL": [0.5, 0.68], "hipR": [0.5, 0.68], "knL": [0.35, 0.68], "knR": [0.35, 0.68], "anL": [0.35, 0.88], "anR": [0.35, 0.88]}, "end": {"head": [0.53, 0.37], "neck": [0.52, 0.43], "shL": [0.52, 0.46], "shR": [0.52, 0.46], "elL": [0.54, 0.58], "elR": [0.54, 0.58], "wrL": [0.45, 0.45], "wrR": [0.45, 0.45], "hipL": [0.5, 0.68], "hipR": [0.5, 0.68], "knL": [0.35, 0.68], "knR": [0.35, 0.68], "anL": [0.35, 0.88], "anR": [0.35, 0.88]}, "prop": "lat_pulldown_side"}, "front": {"start": {"head": [0.5, 0.36], "neck": [0.5, 0.42], "shL": [0.41, 0.45], "shR": [0.59, 0.45], "elL": [0.34, 0.3], "elR": [0.66, 0.3], "wrL": [0.26, 0.16], "wrR": [0.74, 0.16], "hipL": [0.44, 0.68], "hipR": [0.56, 0.68], "knL": [0.42, 0.72], "knR": [0.58, 0.72], "anL": [0.42, 0.88], "anR": [0.58, 0.88]}, "end": {"head": [0.5, 0.37], "neck": [0.5, 0.43], "shL": [0.41, 0.46], "shR": [0.59, 0.46], "elL": [0.32, 0.58], "elR": [0.68, 0.58], "wrL": [0.34, 0.45], "wrR": [0.66, 0.45], "hipL": [0.44, 0.68], "hipR": [0.56, 0.68], "knL": [0.42, 0.72], "knR": [0.58, 0.72], "anL": [0.42, 0.88], "anR": [0.58, 0.88]}, "prop": "lat_pulldown_front"}}, {"id": "I4hDWkc", "slug": "push-up", "name": "Push-up", "equipment": "Bodyweight", "unilateral": false, "static": false, "tempo": [2, 1, 1, 0], "primary": ["chest"], "secondary": ["triceps", "core"], "side": {"start": {"head": [0.22, 0.5], "neck": [0.28, 0.54], "shL": [0.32, 0.56], "shR": [0.32, 0.56], "elL": [0.31, 0.71], "elR": [0.31, 0.71], "wrL": [0.3, 0.86], "wrR": [0.3, 0.86], "hipL": [0.58, 0.67], "hipR": [0.58, 0.67], "knL": [0.74, 0.76], "knR": [0.74, 0.76], "anL": [0.86, 0.86], "anR": [0.86, 0.86]}, "end": {"head": [0.2, 0.72], "neck": [0.27, 0.74], "shL": [0.31, 0.75], "shR": [0.31, 0.75], "elL": [0.4, 0.72], "elR": [0.4, 0.72], "wrL": [0.3, 0.86], "wrR": [0.3, 0.86], "hipL": [0.58, 0.79], "hipR": [0.58, 0.79], "knL": [0.74, 0.83], "knR": [0.74, 0.83], "anL": [0.86, 0.86], "anR": [0.86, 0.86]}, "prop": "floor"}, "front": {"start": {"head": [0.5, 0.46], "neck": [0.5, 0.52], "shL": [0.39, 0.54], "shR": [0.61, 0.54], "elL": [0.35, 0.7], "elR": [0.65, 0.7], "wrL": [0.32, 0.86], "wrR": [0.68, 0.86], "hipL": [0.44, 0.62], "hipR": [0.56, 0.62], "knL": [0.45, 0.72], "knR": [0.55, 0.72], "anL": [0.46, 0.82], "anR": [0.54, 0.82]}, "end": {"head": [0.5, 0.68], "neck": [0.5, 0.72], "shL": [0.39, 0.74], "shR": [0.61, 0.74], "elL": [0.28, 0.72], "elR": [0.72, 0.72], "wrL": [0.32, 0.86], "wrR": [0.68, 0.86], "hipL": [0.44, 0.76], "hipR": [0.56, 0.76], "knL": [0.45, 0.8], "knR": [0.55, 0.8], "anL": [0.46, 0.84], "anR": [0.54, 0.84]}, "prop": "floor"}}, {"id": "bulgarian-split-squat", "slug": "bulgarian-split-squat", "name": "Bulgarian Split Squat", "equipment": "Dumbbells + Bench (Unilateral)", "unilateral": true, "static": false, "tempo": [3, 1, 1, 0], "primary": ["quads", "glutes"], "secondary": ["hamstrings", "core"], "side": {"start": {"head": [0.44, 0.18], "neck": [0.45, 0.24], "shL": [0.46, 0.27], "shR": [0.46, 0.27], "elL": [0.45, 0.42], "elR": [0.45, 0.42], "wrL": [0.44, 0.54], "wrR": [0.44, 0.54], "hipL": [0.48, 0.5], "hipR": [0.48, 0.5], "knL": [0.4, 0.7], "knR": [0.6, 0.64], "anL": [0.38, 0.88], "anR": [0.76, 0.64]}, "end": {"head": [0.41, 0.36], "neck": [0.43, 0.42], "shL": [0.44, 0.45], "shR": [0.44, 0.45], "elL": [0.43, 0.6], "elR": [0.43, 0.6], "wrL": [0.42, 0.72], "wrR": [0.42, 0.72], "hipL": [0.5, 0.68], "hipR": [0.5, 0.68], "knL": [0.36, 0.68], "knR": [0.56, 0.82], "anL": [0.38, 0.88], "anR": [0.76, 0.64]}, "prop": "bss_bench_dumbbells"}, "front": {"start": {"head": [0.5, 0.18], "neck": [0.5, 0.24], "shL": [0.41, 0.27], "shR": [0.59, 0.27], "elL": [0.39, 0.42], "elR": [0.61, 0.42], "wrL": [0.38, 0.54], "wrR": [0.62, 0.54], "hipL": [0.44, 0.5], "hipR": [0.56, 0.5], "knL": [0.43, 0.7], "knR": [0.57, 0.65], "anL": [0.43, 0.88], "anR": [0.59, 0.65]}, "end": {"head": [0.5, 0.36], "neck": [0.5, 0.42], "shL": [0.41, 0.45], "shR": [0.59, 0.45], "elL": [0.39, 0.6], "elR": [0.61, 0.6], "wrL": [0.38, 0.72], "wrR": [0.62, 0.72], "hipL": [0.44, 0.68], "hipR": [0.56, 0.68], "knL": [0.43, 0.68], "knR": [0.57, 0.8], "anL": [0.43, 0.88], "anR": [0.59, 0.65]}, "prop": "dumbbells"}}, {"id": "plank-hold", "slug": "plank", "name": "Plank", "equipment": "Bodyweight (Isometric)", "unilateral": false, "static": true, "tempo": [0, 60, 0, 0], "primary": ["core"], "secondary": ["shoulders", "glutes"], "side": {"start": {"head": [0.2, 0.65], "neck": [0.26, 0.67], "shL": [0.3, 0.68], "shR": [0.3, 0.68], "elL": [0.3, 0.84], "elR": [0.3, 0.84], "wrL": [0.2, 0.85], "wrR": [0.2, 0.85], "hipL": [0.56, 0.71], "hipR": [0.56, 0.71], "knL": [0.72, 0.78], "knR": [0.72, 0.78], "anL": [0.86, 0.85], "anR": [0.86, 0.85]}, "end": {"head": [0.2, 0.645], "neck": [0.26, 0.665], "shL": [0.3, 0.675], "shR": [0.3, 0.675], "elL": [0.3, 0.84], "elR": [0.3, 0.84], "wrL": [0.2, 0.85], "wrR": [0.2, 0.85], "hipL": [0.56, 0.705], "hipR": [0.56, 0.705], "knL": [0.72, 0.78], "knR": [0.72, 0.78], "anL": [0.86, 0.85], "anR": [0.86, 0.85]}, "prop": "floor"}, "front": {"start": {"head": [0.5, 0.6], "neck": [0.5, 0.65], "shL": [0.4, 0.67], "shR": [0.6, 0.67], "elL": [0.38, 0.84], "elR": [0.62, 0.84], "wrL": [0.44, 0.86], "wrR": [0.56, 0.86], "hipL": [0.45, 0.7], "hipR": [0.55, 0.7], "knL": [0.46, 0.78], "knR": [0.54, 0.78], "anL": [0.47, 0.84], "anR": [0.53, 0.84]}, "end": {"head": [0.5, 0.595], "neck": [0.5, 0.645], "shL": [0.4, 0.665], "shR": [0.6, 0.665], "elL": [0.38, 0.84], "elR": [0.62, 0.84], "wrL": [0.44, 0.86], "wrR": [0.56, 0.86], "hipL": [0.45, 0.695], "hipR": [0.55, 0.695], "knL": [0.46, 0.78], "knR": [0.54, 0.78], "anL": [0.47, 0.84], "anR": [0.53, 0.84]}, "prop": "floor"}}];
+let idx = 0, view = 'side', playing = true, speed = 1.0, t = 0, lastTs = performance.now();
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const listEl = document.getElementById('list'), metaEl = document.getElementById('meta'), tempoEl = document.getElementById('tempoBar'), scrub = document.getElementById('scrub');
+
+function renderList() {
+  listEl.innerHTML = '';
+  EXERCISES.forEach((ex, i) => {
+    const b = document.createElement('button');
+    b.className = 'item' + (i === idx ? ' active' : '');
+    b.innerHTML = `<strong>${i+1}. ${ex.name}</strong><small>${ex.equipment} · Tempo ${ex.tempo.join('-')} ${ex.unilateral ? '· L/R' : ''}</small>`;
+    b.onclick = () => { idx = i; t = 0; renderList(); updateMeta(); };
+    listEl.appendChild(b);
+  });
+}
+function updateMeta() {
+  const ex = EXERCISES[idx];
+  metaEl.innerHTML = `<span class="badge b-pri">Primary: ${ex.primary.join(', ')}</span><span class="badge b-sec">Secondary: ${ex.secondary.join(', ')}</span>${ex.unilateral ? '<span class="badge b-uni">Unilateral (L / R)</span>' : ''}${ex.static ? '<span class="badge b-uni">Isometric Hold</span>' : ''}`;
+}
+function lerpPose(a, b, u) {
+  const s = u*u*(3-2*u), o = {};
+  for (const k in a) o[k] = [a[k][0] + (b[k][0]-a[k][0])*s, a[k][1] + (b[k][1]-a[k][1])*s];
+  return o;
+}
+function draw(ex, phase, stageLabel) {
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  const v = ex[view];
+  const pose = lerpPose(v.start, v.end, phase);
+  const P = k => [pose[k][0]*W, pose[k][1]*H];
+  // Floor
+  ctx.strokeStyle = '#2d2a26'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(24, H*0.88); ctx.lineTo(W-24, H*0.88); ctx.stroke();
+  // Props
+  ctx.fillStyle = '#3a3632';
+  if (v.prop.includes('bench_barbell_side')) {
+    ctx.fillRect(W*.20, H*.66, W*.50, H*.04); ctx.fillRect(W*.26, H*.70, W*.04, H*.18); ctx.fillRect(W*.62, H*.70, W*.04, H*.18);
+  } else if (v.prop === 'bss_bench_dumbbells') {
+    ctx.fillRect(W*.70, H*.64, W*.20, H*.05); ctx.fillRect(W*.78, H*.69, W*.04, H*.19);
+  } else if (v.prop.includes('lat_pulldown')) {
+    const wl = P('wrL'), wr = P('wrR');
+    ctx.strokeStyle = '#80808c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W*.5, 14); ctx.lineTo((wl[0]+wr[0])/2, wl[1]); ctx.stroke();
+    ctx.strokeStyle = '#f5c65c'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(wl[0]-12, wl[1]); ctx.lineTo(wr[0]+12, wr[1]); ctx.stroke();
+  }
+  const pri = new Set(ex.primary), sec = new Set(ex.secondary);
+  const col = tags => tags.some(x=>pri.has(x)) ? '#e85d4a' : tags.some(x=>sec.has(x)) ? '#e09f3e' : '#d2cdc4';
+  const seg = (a,b,tags,w) => {
+    const pa = P(a), pb = P(b);
+    ctx.strokeStyle = col(tags); ctx.lineWidth = w; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+  };
+  seg('hipR','knR',['quads','hamstrings','glutes'],14); seg('knR','anR',['calves'],11);
+  seg('hipL','knL',['quads','hamstrings','glutes'],15); seg('knL','anL',['calves'],12);
+  seg('hipL','shL',['chest','back','core','lower_back'],20);
+  if (view === 'front') seg('hipR','shR',['chest','back','core','lower_back'],20);
+  seg('shL','elL',['biceps','triceps','shoulders','front_delts'],12); seg('elL','wrL',['forearms'],10);
+  if (view === 'front') { seg('shR','elR',['biceps','triceps','shoulders','front_delts'],12); seg('elR','wrR',['forearms'],10); }
+  const hd = P('head'); ctx.fillStyle = '#d2cdc4'; ctx.beginPath(); ctx.arc(hd[0], hd[1], W*0.052, 0, Math.PI*2); ctx.fill();
+  if (v.prop.includes('barbell')) {
+    const wl = P('wrL'), wr = P('wrR');
+    if (view === 'front') {
+      ctx.strokeStyle = '#f5c65c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(wl[0]-42, wl[1]); ctx.lineTo(wr[0]+42, wr[1]); ctx.stroke();
+      ctx.fillStyle = '#f5c65c'; ctx.fillRect(wl[0]-48, wl[1]-22, 10, 44); ctx.fillRect(wr[0]+38, wr[1]-22, 10, 44);
+    } else {
+      ctx.strokeStyle = '#f5c65c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(wl[0], wl[1], 22, 0, Math.PI*2); ctx.stroke();
+    }
+  } else if (v.prop.includes('dumbbells')) {
+    for (const k of (view==='front'?['wrL','wrR']:['wrL'])) {
+      const p = P(k); ctx.fillStyle = '#f5c65c'; ctx.fillRect(p[0]-12, p[1]-6, 24, 12);
+    }
+  }
+  tempoEl.textContent = `Tempo ${ex.tempo.join('-')} · Phase: ${stageLabel} · View: ${view.toUpperCase()} · Speed: ${speed.toFixed(1)}x`;
+}
+function loop(now) {
+  const dt = (now - lastTs)/1000; lastTs = now;
+  const ex = EXERCISES[idx];
+  const [ecc, bot, con, top] = ex.tempo;
+  const total = ex.static ? 2.4 : Math.max(2.0, ecc + bot + con + top);
+  if (playing) { t = (t + dt * speed) % total; scrub.value = Math.round((t/total)*100); }
+  let phase = 0, label = 'Hold';
+  if (ex.static) { phase = 0.5 + 0.5*Math.sin(t*2.6); label = 'Isometric Hold (Micro-breathing)'; }
+  else if (t < ecc) { phase = t/Math.max(ecc,0.01); label = 'Eccentric'; }
+  else if (t < ecc+bot) { phase = 1; label = 'Bottom Pause'; }
+  else if (t < ecc+bot+con) { phase = 1 - (t-ecc-bot)/Math.max(con,0.01); label = 'Concentric'; }
+  else { phase = 0; label = 'Top Pause'; }
+  draw(ex, phase, label);
+  requestAnimationFrame(loop);
+}
+document.getElementById('playBtn').onclick = e => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; e.target.classList.toggle('on', playing); };
+document.getElementById('viewBtn').onclick = e => { view = view === 'side' ? 'front' : 'side'; e.target.textContent = 'View: ' + (view==='side'?'Side':'Front'); };
+[['spd05',0.5],['spd10',1.0],['spd15',1.5]].forEach(([id,s])=>{ document.getElementById(id).onclick = () => { speed=s; ['spd05','spd10','spd15'].forEach(x=>document.getElementById(x).classList.toggle('on',x===id)); }; });
+document.getElementById('startPose').onclick = () => { playing=false; t=0; document.getElementById('playBtn').textContent='Play'; };
+document.getElementById('endPose').onclick = () => { playing=false; const ex=EXERCISES[idx]; t=ex.tempo[0]; document.getElementById('playBtn').textContent='Play'; };
+scrub.oninput = () => { playing=false; const ex=EXERCISES[idx]; const tot=ex.static?2.4:Math.max(2,ex.tempo.reduce((a,b)=>a+b,0)); t=(scrub.value/100)*tot; document.getElementById('playBtn').textContent='Play'; };
+renderList(); updateMeta(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

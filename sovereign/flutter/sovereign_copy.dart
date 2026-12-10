@@ -1,76 +1,185 @@
-/// Romanian Sovereign module copy, intentionally independent of upstream ARBs.
-/// Keep presentation text in this catalog; upstream localization stays intact.
+import 'sovereign_locale.dart';
+
+/// Bilingual (RO / EN) Sovereign cardio & workout monitor copy, independent of upstream ARBs.
 class SovereignCopy {
-  static const title = "Sovereign · Cardio & Longevity";
-  static const localBle = "Polar / BLE · date locale";
-  static const polarName = "Polar Verity Sense / Bluetooth LE";
-  static const zoneDialog = "Timp în zone cardiace";
-  static const zoneGap = "Pauzele fără semnal de peste 5 secunde nu sunt estimate. Zone descriptive, nu praguri medicale.";
-  static const deleteTitle = "Ștergi această înregistrare?";
-  static const deleteBody = "Acțiunea este permanentă.";
-  static const cancel = "Anulează";
-  static const delete = "Șterge";
-  static const close = "Închide";
-  static const requiresAndroid = "Conectarea directă necesită Android 12 sau mai nou și Bluetooth LE.";
-  static const allowBluetooth = "Permite Bluetooth";
-  static const enableBluetooth = "Activează Bluetooth din setările telefonului.";
-  static const scan = "Caută senzori";
-  static const disconnect = "Deconectează";
-  static const state = "Stare: ";
-  static const battery = "Baterie senzor: ";
-  static const batteryUnknown = "indisponibilă";
-  static const zone = "Zona ";
-  static const underZone = "Sub zona 1";
-  static const average = "Medie ";
-  static const maximum = " · Maxim ";
-  static const maxShort = " · Max ";
-  static const samples = " mostre salvate";
-  static const startSession = "Înregistrează sesiune";
-  static const stopSession = "Oprește și salvează";
-  static const history = "Istoric cardiac local";
-  static const historyHelp = "Înregistrările pot include marcaje de seturi și exerciții din antrenamentul activ. Exportul este inițiat de tine.";
-  static const emptyHistory = "Nu există încă sesiuni.";
-  static const zones = "Zone cardiace";
-  static const exportEvents = "Export marcaje antrenament";
-  static const exportCsv = "Export CSV";
-  static const dailyCheckin = "Longevity · Check-in zilnic";
-  static const checkinHelp = "Date introduse manual. Nu sunt estimări medicale și nu provin automat din Polar.";
-  static const sleepHours = "Somn (ore)";
-  static const restingOptional = "Puls în repaus (bpm, opțional)";
-  static const saveCheckin = "Salvează check-in";
-  static const sleepAverage = "Somn mediu, ultimele 7 înregistrări: ";
-  static const sleep = "Somn ";
-  static const energy = " · Energie ";
-  static const resting = "/5 · Repaus ";
-  static const autoRecord = "Pornește pulsul cu antrenamentul";
-  static const autoRecordHelp = "Opțional: senzorul trebuie să fie deja conectat. Înregistrarea se încheie cu sesiunea.";
-  static const personalCeiling = "Prag personal de atenționare (bpm, opțional)";
-  static const saveCeiling = "Salvează pragul personal";
-  static const ceilingHelp = "Pragul este ales de tine; nu stabilește o limită medicală de siguranță.";
-  static const hrMaxLabel = "HRmax personal (opțional, bpm)";
-  static const saveHrMax = "Salvează HRmax";
-  static const invalidCeiling = "Introdu 80–250 bpm sau lasă gol pentru dezactivare.";
-  static const invalidCheckin = "Verifică somnul (0–24 ore) și pulsul (20–250 bpm).";
-  static const invalidHrmax = "Introdu HRmax personal (100–250 bpm) pentru zone.";
-  static const recordingHelp = "Date locale. Înregistrarea activă continuă în timpul antrenamentului și cu ecranul stins; oprește-o explicit la final. Pornește senzorul în modul puls și acordă permisiunea Dispozitive din apropiere.";
-  static const storageHelp = "Datele noi sunt în baza locală privată Android, fără criptare suplimentară în această versiune. Exportă sesiunile importante înainte de dezinstalare. Nu utiliza pulsul ca instrument de diagnostic.";
-  static const recordingActive = "Polar · înregistrare activă";
-  static const workoutMonitor = "Polar · monitorizare antrenament";
-  static const connectStart = "Conectează / pornește înregistrarea";
-  static const activeSession = "Sesiune activă";
-  static const cardioLabel = " · cardio";
-  static const strengthLabel = " · forță / exercițiu";
-  static const lastSet = "Ultimul set: ";
-  static const observedWindow = "Puls observat în cele 20 s înainte de ultimul marcaj: ";
-  static const missingSignal = "Semnal absent sau vechi. Verifică senzorul.";
-  static const coachHelp = "Sugestii orientative, nu evaluare medicală. Pulsul nu măsoară direct oboseala musculară.";
-  static const symptoms = "Am simptome neobișnuite";
-  static const adviceStop = "Oprește efortul. Dacă ai durere toracică, senzație de leșin sau lipsă severă/neobișnuită de aer, solicită ajutor medical urgent (112 dacă simptomele sunt severe).";
-  static const adviceEase = "Redu ritmul sau întrerupe efortul și verifică simptomele și semnalul. Nu crește intensitatea.";
-  static const adviceRest = "Prelungește pauza și verifică respirația, tehnica și recuperarea musculară. Nu crește greutatea acum.";
-  static const adviceInsufficient = "Date insuficiente: semnalul Polar sau RPE lipsesc. Urmează planul și nu crește sarcina doar pe baza pulsului.";
-  static const adviceCardioMaintain = "Menține ritmul planificat dacă te simți bine. Compară durata și distanța la același efort.";
-  static const adviceStrengthMaintain = "Menține încărcarea planificată; nu forța repetări suplimentare.";
-  static const adviceReps = "Dacă tehnica rămâne bună și intervalul planificat permite, poți încerca o repetare în plus la aceeași greutate. Nu crește și greutatea simultan.";
-  static const adviceReview = "Mai multe sesiuni comparabile au avut efort moderat. După încheiere, reevaluează progresia planului GymMane. Confirmă tu modificarea; nu se schimbă automat sarcina.";
+  static String _p(String ro, String en) => SovereignLocale.pick(ro, en);
+
+  static String get title => 'Sovereign · Cardio & Longevity';
+  static String get localBle => _p('Polar / BLE · date locale', 'Polar / BLE · local data');
+  static String get polarName => 'Polar Verity Sense / H10 · Bluetooth LE';
+  static String get zoneDialog => _p('Timp în zone cardiace', 'Time in heart rate zones');
+  static String get zoneGap => _p(
+        'Pauzele fără semnal de peste 5 secunde nu sunt estimate. Zone descriptive, nu praguri medicale.',
+        'Signal gaps over 5 seconds are not interpolated. Descriptive zones, not medical thresholds.',
+      );
+  static String get deleteTitle => _p('Ștergi această înregistrare?', 'Delete this recording?');
+  static String get deleteBody => _p('Acțiunea este permanentă.', 'This action is permanent.');
+  static String get cancel => _p('Anulează', 'Cancel');
+  static String get delete => _p('Șterge', 'Delete');
+  static String get close => _p('Închide', 'Close');
+  static String get requiresAndroid => _p(
+        'Conectarea directă necesită Android 12 sau mai nou și Bluetooth LE.',
+        'Direct sensor connection requires Android 12 or newer and Bluetooth LE.',
+      );
+  static String get allowBluetooth => _p('Permite Bluetooth', 'Allow Bluetooth');
+  static String get enableBluetooth => _p(
+        'Activează Bluetooth din setările telefonului.',
+        'Enable Bluetooth in your phone settings.',
+      );
+  static String get scan => _p('Caută senzori', 'Scan sensors');
+  static String get disconnect => _p('Deconectează', 'Disconnect');
+  static String get state => _p('Stare: ', 'State: ');
+  static String get battery => _p('Baterie senzor: ', 'Sensor battery: ');
+  static String get batteryUnknown => _p('indisponibilă', 'unavailable');
+  static String get zone => _p('Zona ', 'Zone ');
+  static String get underZone => _p('Sub zona 1', 'Below zone 1');
+  static String get average => _p('Medie ', 'Avg ');
+  static String get maximum => _p(' · Maxim ', ' · Max ');
+  static String get maxShort => ' · Max ';
+  static String get samples => _p(' mostre salvate', ' samples saved');
+  static String get startSession => _p('Înregistrează sesiune', 'Record session');
+  static String get stopSession => _p('Oprește și salvează', 'Stop & save');
+  static String get history => _p('Istoric cardiac local', 'Local cardiac history');
+  static String get historyHelp => _p(
+        'Înregistrările pot include marcaje de seturi și exerciții din antrenamentul activ. Exportul este inițiat de tine.',
+        'Recordings include set and exercise markers from active workouts. Exports are always initiated by you.',
+      );
+  static String get emptyHistory => _p('Nu există încă sesiuni.', 'No recorded sessions yet.');
+  static String get zones => _p('Zone cardiace', 'HR zones');
+  static String get exportEvents => _p('Export marcaje antrenament', 'Export workout markers');
+  static String get exportCsv => 'Export CSV';
+  static String get dailyCheckin => _p('Longevity · Check-in zilnic', 'Longevity · Daily check-in');
+  static String get checkinHelp => _p(
+        'Date introduse manual. Nu sunt estimări medicale și nu provin automat din Polar.',
+        'Self-reported data. Not medical estimates and not auto-inferred from Polar.',
+      );
+  static String get sleepHours => _p('Somn (ore, 0–24)', 'Sleep (hours, 0–24)');
+  static String get restingOptional => _p('Puls în repaus (bpm, opțional)', 'Resting heart rate (bpm, optional)');
+  static String get saveCheckin => _p('Salvează check-in', 'Save check-in');
+  static String get sleepAverage => _p('Somn mediu, ultimele 7 înregistrări: ', 'Average sleep, last 7 entries: ');
+  static String get sleep => _p('Somn ', 'Sleep ');
+  static String get energy => _p(' · Energie ', ' · Energy ');
+  static String get resting => _p('/5 · Repaus ', '/5 · Resting ');
+  static String get autoRecord => _p('Pornește pulsul cu antrenamentul', 'Auto-start HR with workouts');
+  static String get autoRecordHelp => _p(
+        'Opțional: senzorul trebuie să fie deja conectat. Înregistrarea se încheie cu sesiunea.',
+        'Optional: sensor must already be connected. Recording stops automatically when the session ends.',
+      );
+  static String get personalCeiling => _p('Prag personal de atenționare (bpm, opțional)', 'Personal HR ceiling alert (bpm, optional)');
+  static String get saveCeiling => _p('Salvează pragul personal', 'Save personal ceiling');
+  static String get ceilingHelp => _p(
+        'Pragul este ales de tine; nu stabilește o limită medicală de siguranță.',
+        'Chosen by you as an advisory alert; does not establish a medical safety limit.',
+      );
+  static String get hrMaxLabel => _p('HRmax personal (opțional, bpm)', 'Personal HRmax (optional, bpm)');
+  static String get saveHrMax => _p('Salvează HRmax', 'Save HRmax');
+  static String get invalidCeiling => _p(
+        'Introdu 80–250 bpm sau lasă gol pentru dezactivare.',
+        'Enter 80–250 bpm or leave blank to disable.',
+      );
+  static String get invalidCheckin => _p(
+        'Verifică somnul (0–24 ore) și pulsul (20–250 bpm).',
+        'Verify sleep (0–24 hours) and resting HR (20–250 bpm).',
+      );
+  static String get invalidHrmax => _p(
+        'Introdu HRmax personal (100–250 bpm) pentru zone.',
+        'Enter personal HRmax (100–250 bpm) to compute zones.',
+      );
+  static String get recordingHelp => _p(
+        'Date locale. Înregistrarea activă continuă în timpul antrenamentului și cu ecranul stins; oprește-o explicit la final. Pornește senzorul în modul puls și acordă permisiunea Dispozitive din apropiere.',
+        'Local data only. Active recording continues during workouts and with the screen off; stop explicitly when finished. Turn on your sensor and grant Nearby Devices permission.',
+      );
+  static String get storageHelp => _p(
+        'Datele sunt stocate în baza locală privată Android și incluse în backup-ul ZIP. Nu utiliza pulsul ca instrument de diagnostic.',
+        'Data is stored in Android private local storage and included in ZIP backups. Never use heart rate as a diagnostic tool.',
+      );
+  static String get recordingActive => _p('Polar · activ', 'Polar · live');
+  static String get workoutMonitor => _p('Polar · monitor', 'Polar · monitor');
+  static String get connectStart => _p('Conectează Polar', 'Connect Polar');
+  static String get connectShort => _p('Conectează', 'Connect');
+  static String get detailsShort => _p('Detalii', 'Details');
+  static String get activeSession => _p('Sesiune activă', 'Active session');
+  static String get cardioLabel => ' · cardio';
+  static String get strengthLabel => _p(' · forță', ' · strength');
+  static String get lastSet => _p('Ultimul set: ', 'Last set: ');
+  static String get observedWindow => _p(
+        'Puls observat (20 s înainte de ultimul marcaj): ',
+        'Observed HR (20s before last marker): ',
+      );
+  static String get missingSignal => _p(
+        'Semnal absent sau vechi. Verifică senzorul.',
+        'Signal missing or stale. Check sensor contact.',
+      );
+  static String get coachHelp => _p(
+        'Sugestii orientative, nu evaluare medicală. Pulsul nu măsoară direct oboseala musculară.',
+        'Advisory cues only, not medical advice. Heart rate does not directly measure muscular fatigue.',
+      );
+  static String get symptoms => _p('Am simptome neobișnuite', 'Report unusual symptoms');
+  static String get symptomsActive => _p('Simptome raportate', 'Symptoms reported');
+  static String get openSensorSettings => _p('Setări senzor Polar', 'Polar sensor settings');
+  static String get quickAdjustTitle => _p('Ajustare rapidă serie activă', 'Quick adjust active set');
+  static String get weightLabel => _p('Greutate', 'Weight');
+  static String get repsLabel => _p('Repetări', 'Reps');
+  static String get rpeLabel => 'RPE';
+  static String get clearRpe => _p('Fără', 'Clear');
+  static String get adviceStop => _p(
+        'Oprește efortul. Dacă ai durere toracică, senzație de leșin sau lipsă severă/neobișnuită de aer, solicită ajutor medical urgent (112 dacă simptomele sunt severe).',
+        'Stop exercising immediately. If you experience chest pain, faintness, or severe/unusual shortness of breath, seek urgent medical care.',
+      );
+  static String get adviceEase => _p(
+        'Redu ritmul sau întrerupe efortul și verifică simptomele și semnalul. Nu crește intensitatea.',
+        'Ease off or pause effort and check your symptoms and sensor signal. Do not increase intensity.',
+      );
+  static String get adviceRest => _p(
+        'Prelungește pauza și verifică respirația, tehnica și recuperarea musculară. Nu crește greutatea acum.',
+        'Extend rest and check breathing, technique, and muscular recovery. Do not add load right now.',
+      );
+  static String get adviceInsufficient => _p(
+        'Date insuficiente: semnalul Polar sau RPE lipsesc. Urmează planul și nu crește sarcina doar pe baza pulsului.',
+        'Insufficient data: Polar signal or set RPE missing. Follow your plan and never add load from HR alone.',
+      );
+  static String get adviceCardioMaintain => _p(
+        'Menține ritmul planificat dacă te simți bine. Compară durata și distanța la același efort.',
+        'Maintain planned pace if you feel good. Compare duration and distance at matching effort.',
+      );
+  static String get adviceStrengthMaintain => _p(
+        'Menține încărcarea planificată; nu forța repetări suplimentare.',
+        'Maintain planned load; do not force extra repetitions.',
+      );
+  static String get adviceReps => _p(
+        'Dacă tehnica rămâne bună și intervalul planificat permite, poți încerca o repetare în plus la aceeași greutate. Nu crește și greutatea simultan.',
+        'If form stays crisp and your target range allows, consider +1 rep at the same weight. Do not raise load simultaneously.',
+      );
+  static String get adviceReview => _p(
+        'Mai multe sesiuni comparabile au avut efort moderat. După încheiere, reevaluează progresia planului GymMane. Confirmă tu modificarea; nu se schimbă automat sarcina.',
+        'Multiple comparable sessions met top reps at moderate effort. Review progression after finishing; loads never change automatically.',
+      );
+
+  static String coachShortBadge(String actionName) => switch (actionName) {
+        'stop' => _p('OPREȘTE', 'STOP'),
+        'ease' => _p('Redu ritmul', 'Ease pace'),
+        'rest' => _p('Pauză +', 'Extend rest'),
+        'reviewProgression' => _p('Progresie ✓', 'Review +'),
+        'considerReps' => _p('+1 rep?', '+1 rep?'),
+        'maintain' => _p('Stabil', 'Steady'),
+        _ => _p('Monitor', 'Monitor'),
+      };
+
+  static String windowSummary(String avg, String max, String count, String exercise) => _p(
+        '$observedWindow$avg mediu / $max max bpm ($count mostre). $exercise',
+        '$observedWindow$avg avg / $max max bpm ($count samples). $exercise',
+      );
+
+  static String historySubtitle(String avg, String max, String count, bool complete) => _p(
+        '$average$avg$maxShort$max bpm · $count mostre${complete ? '' : ' · întreruptă'}',
+        '$average$avg$maxShort$max bpm · $count samples${complete ? '' : ' · interrupted'}',
+      );
+
+  static String zoneSummary(int maxHr, String mins) => _p(
+        'HRmax configurat: $maxHr bpm · Interval observat: $mins min.',
+        'Configured HRmax: $maxHr bpm · Observed span: $mins min.',
+      );
+
+  static String subjectiveEnergy(int energy) =>
+      _p('Energie subiectivă: $energy / 5', 'Subjective energy: $energy / 5');
 }

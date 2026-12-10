@@ -39,4 +39,22 @@ void main() {
     expect(advice(cardio: true), CoachAction.maintain);
     expect(advice(rpe: 9), CoachAction.maintain);
   });
+  test('repeatedSuccess enforces strict one-to-one prior set matching (A08)', () {
+    const s100 = (weight: 100.0, reps: 10, rpe: 8.0);
+    expect(HeartCoach.hasRepeatedSuccess(
+      currentSets: [s100, s100, s100],
+      priorSessions: [[s100], [s100, s100, s100]],
+      targetHighReps: 10,
+    ), isFalse);
+    expect(HeartCoach.hasRepeatedSuccess(
+      currentSets: [s100, s100],
+      priorSessions: [[s100, s100], [s100, s100]],
+      targetHighReps: 10,
+    ), isTrue);
+    expect(HeartCoach.hasRepeatedSuccess(
+      currentSets: [s100, s100],
+      priorSessions: [[s100, (weight: 100.0, reps: 10, rpe: 9.0)], [s100, s100]],
+      targetHighReps: 10,
+    ), isFalse);
+  });
 }
