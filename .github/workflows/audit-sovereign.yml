@@ -1,10 +1,11 @@
-name: Sovereign final audit (unsigned tests only)
+name: Sovereign tests (unsigned, every PR to main)
 
+# Gate for all changes: runs the full patch chain and test suite on every
+# pull request to main without signing. Pushes to main are built and signed
+# by build-sovereign-preview.yml, which runs the same tests first.
 on:
-  push:
-    branches: [audit/final-comprehensive, feature/sovereign-data-sovereignty]
   pull_request:
-    branches: [audit/final-comprehensive]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
