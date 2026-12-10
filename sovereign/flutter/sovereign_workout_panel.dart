@@ -159,6 +159,9 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
     _polling = true;
     try {
       final status = await SovereignWorkoutLink.status();
+      if (!mounted || !identical(fit.session, widget.session)) return;
+      await SovereignWorkoutLink.onSensorStatus(widget.session, status);
+      if (!mounted) return;
       final window = await SovereignWorkoutLink.setWindow(widget.session);
       final recovery =
           await SovereignWorkoutLink.recoveryWindow(widget.session);

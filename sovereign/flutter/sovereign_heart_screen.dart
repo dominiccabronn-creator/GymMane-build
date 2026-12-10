@@ -238,6 +238,50 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     if (ok == true && mounted) await _action(method, {'id': id});
   }
 
+  Future<void> _startStream(int type) async {
+    if (type == 3) {
+      final allow = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('PPI'),
+          content: Text(SovereignCopy.ppiPrompt),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(SovereignCopy.cancel)),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(SovereignCopy.startCapture)),
+          ],
+        ),
+      );
+      if (!mounted || allow != true || fit.session != null && fit.session!.complete == false) return;
+    }
+    await _action('startStream', {'type': type});
+  }
+
+  Future<void> _exportStream(String kind) async {
+    try {
+      final csv = await _channel.invokeMethod<String>('exportStream');
+      if (csv != null && mounted) {
+        await shareFile('polar-$kind.csv', utf8Bytes(csv), mime: 'text/csv');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = e.toString());
+    }
+  }
+
+  Future<void> _captureResting() async {
+    try {
+      final status = await _channel.invokeMapMethod<dynamic, dynamic>('status');
+      if (!mounted) return;
+      final bpm = status?['bpm'];
+      if (status?['state'] == 'connected' && bpm is int) {
+        setState(() => _resting.text = bpm.toString());
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(SovereignCopy.signalMissing)));
+      }
+    } on PlatformException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message ?? error.code)));
+    }
+  }
+
   Future<void> _saveCheckin() async {
     final sleep = double.tryParse(_sleep.text.replaceAll(',', '.'));
     final resting =
@@ -307,6 +351,10 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
             final gc = sovereignColors(context);
             final connected = _status['state'] == 'connected';
             final recording = _status['recording'] == true;
+            final stream = _status['stream'] as Map? ?? {};
+            final streamActive = stream['active'] == true;
+            const kinds = {1: 'PPG', 2: 'ACC', 3: 'PPI'};
+            final streamKind = kinds[stream['type']];
             final devices = (_status['devices'] as List?) ?? [];
             final err = _message ?? _status['error']?.toString();
             final avgSleep = _checkins.isEmpty
@@ -656,6 +704,28 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                   const SizedBox(height: 8),
                 ],
                 const SizedBox(height: 20),
+                if (_status['verityStreams'] == true || streamKind != null) ...[
+                  SovereignSectionTitle(SovereignCopy.polarCapture),
+                  Wrap(spacing: 8, children: [
+                    for (final entry in kinds.entries)
+                      OutlinedButton(
+                        onPressed: _busy || streamActive || _status['verityStreams'] != true ||
+                            (entry.key == 3 && (recording || fit.session?.complete == false))
+                            ? null : () => _startStream(entry.key),
+                        child: Text(entry.value),
+                      ),
+                    if (streamActive)
+                      TextButton(onPressed: stream['live'] == true ? () => _action('stopStream') : null,
+                          child: Text(SovereignCopy.stopCapture)),
+                  ]),
+                  if (streamKind != null) Text('$streamKind · ${stream['rows']}${SovereignCopy.samples}'),
+                  if (stream['rmssd'] is num)
+                    Text('RMSSD (PPI) · ${(stream['rmssd'] as num).toStringAsFixed(1)} ms'),
+                  if ((stream['error'] ?? '') != '') Text(stream['error'].toString()),
+                  if (!streamActive && (stream['rows'] as int? ?? 0) > 0 && streamKind != null)
+                    TextButton(onPressed: () => _exportStream(streamKind), child: Text(SovereignCopy.exportCsv)),
+                  const SizedBox(height: 14),
+                ],
                 SovereignSectionTitle(SovereignCopy.dailyCheckin),
                 Text(
                   SovereignCopy.checkinHelp,
@@ -693,6 +763,11 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                         ],
                       ),
                       const SizedBox(height: 14),
+                      TextButton.icon(
+                        onPressed: connected && _status['bpm'] is int ? _captureResting : null,
+                        icon: const Icon(Icons.monitor_heart_outlined),
+                        label: Text(SovereignCopy.useSensor),
+                      ),
                       SovereignRatingStrip(
                         title: SovereignCopy.subjectiveEnergy(_energy),
                         value: _energy,

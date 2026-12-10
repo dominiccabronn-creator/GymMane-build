@@ -10,6 +10,7 @@ import 'host.dart';
 class SovereignWorkoutLink {
   static const channel = MethodChannel('gymmane/sovereign-heart');
   static WorkoutSession? _linked;
+  static WorkoutSession? _awaitingSensor;
   static int? _recordingId;
   static String? _workoutKey;
   static Future<void> _opTail = Future<void>.value();
@@ -29,6 +30,7 @@ class SovereignWorkoutLink {
     _recordingId = null;
     _workoutKey = null;
     _opTail = Future<void>.value();
+    _awaitingSensor = null;
     _finishedEarly.clear();
     lastError = null;
     androidOverride = null;
@@ -84,7 +86,10 @@ class SovereignWorkoutLink {
         if (_linked != null && !identical(_linked, s)) return;
         if (st['recording'] != true) {
           if (!startSensor && st['autoWorkout'] != true) return;
-          if (!startSensor && st['state'] != 'connected') return;
+          if (!startSensor && st['state'] != 'connected') {
+            _awaitingSensor = s;
+            return;
+          }
           if (st['state'] != 'connected') {
             throw StateError('Conectează mai întâi senzorul Bluetooth.');
           }
@@ -101,6 +106,7 @@ class SovereignWorkoutLink {
           }
           return;
         }
+        _awaitingSensor = null;
         _linked = s;
         _recordingId = id;
         _workoutKey = DateTime.now().microsecondsSinceEpoch.toString();
@@ -113,6 +119,16 @@ class SovereignWorkoutLink {
         if (startSensor) rethrow;
       }
     });
+  }
+
+  static Future<void> onSensorStatus(WorkoutSession s, Map<dynamic, dynamic> st) async {
+    if (!identical(_awaitingSensor, s)) return;
+    if (s.complete || st['autoWorkout'] != true) {
+      _awaitingSensor = null;
+    } else if (st['state'] == 'connected') {
+      _awaitingSensor = null;
+      await startFor(s, startSensor: false);
+    }
   }
 
   static Future<void> mark(WorkoutSession s, String kind, [Map<String, dynamic> data = const {}]) async {
@@ -146,6 +162,7 @@ class SovereignWorkoutLink {
   /// was discarded. Never stop a different recording.
   static Future<Map<dynamic, dynamic>?> finish(WorkoutSession s, {required bool complete}) async {
     if (!_enabled) return null;
+    if (identical(_awaitingSensor, s)) _awaitingSensor = null;
     if (!linked(s)) _finishedEarly.add(s);
     return _serialized(() async {
       _finishedEarly.remove(s);

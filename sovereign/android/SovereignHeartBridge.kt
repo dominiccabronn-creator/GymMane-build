@@ -40,6 +40,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var scanner: BluetoothLeScanner? = null
     private var scanning = false
     private var gatt: BluetoothGatt? = null
+    private val streams: VerityStreams = VerityStreams { gatt?.let { fail(it, "Polar stream interrupted") } }
     private var lastDevice: BluetoothDevice? = null
     private var reconnectAttempt = 0
     private val reconnectDelaysMs = longArrayOf(2000L, 4000L, 6000L, 10000L, 15000L, 20000L)
@@ -131,6 +132,14 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     "scan" -> { scan(); result.success(null) }
                     "connect" -> { connect(call.argument<String>("id") ?: ""); result.success(null) }
                     "disconnect" -> { disconnect(); result.success(null) }
+                    "startStream" -> {
+                        val type = call.argument<Int>("type") ?: error("Missing Polar stream")
+                        check(state == "connected" && (type != 3 || recording == null))
+                        streams.start(checkNotNull(gatt), type)
+                        result.success(null)
+                    }
+                    "stopStream" -> { streams.stop(); result.success(null) }
+                    "exportStream" -> result.success(streams.export())
                     "start" -> startAsync(result)
                     "stop" -> { finish(); result.success(null) }
                     "setAutoWorkout" -> {
@@ -248,6 +257,9 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         "state" to state, "reconnecting" to (state == "reconnecting"), "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
         "battery" to battery,
+        "verityStreams" to (state == "connected" && names[lastDevice?.address]?.contains("Verity", true) == true &&
+            gatt?.getService(VerityStreams.service) != null),
+        "stream" to streams.status(),
         "autoWorkout" to settings.getBoolean("autoWorkout", false),
         "hrMax" to settings.getInt("hrMax", 0).takeIf { it > 0 },
         "ceiling" to settings.getInt("ceiling", 0).takeIf { it > 0 },
@@ -284,6 +296,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private val reconnectTask = Runnable { attemptReconnect() }
 
     private fun closeGattOnly() {
+        streams.detach()
         main.removeCallbacks(connectTimeout)
         val old = gatt; gatt = null
         runCatching { old?.disconnect() }
@@ -413,9 +426,15 @@ class SovereignHeartBridge private constructor(private val context: Context) {
             }
         }
 
+        override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+            main.post { streams.mtu(g, mtu, status) }
+        }
+
         override fun onDescriptorWrite(g: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             main.post {
                 if (gatt !== g || descriptor.uuid != cccd) return@post
+                val id = descriptor.characteristic.uuid
+                if (id != hrMeasurement) { streams.descriptor(g, id, status); return@post }
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     main.removeCallbacks(connectTimeout)
                     main.removeCallbacks(reconnectTask)
@@ -460,6 +479,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     private fun receive(g: BluetoothGatt, characteristic: UUID, packet: ByteArray) {
+        if (characteristic == VerityStreams.control || characteristic == VerityStreams.data) {
+            main.post { streams.packet(g, characteristic, packet) }
+            return
+        }
         if (characteristic != hrMeasurement) return
         val hr = decodeHr(packet) ?: return
         main.post {
@@ -484,13 +507,14 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     private fun startAsync(result: MethodChannel.Result) {
+        check(!streams.activePpi()) { "Stop PPI before recording a workout" }
         check(state == "connected" && recording == null) { "Connect sensor first" }
         val now = System.currentTimeMillis()
         dbExec.execute {
             try {
                 val id = db.writableDatabase.insertOrThrow("sessions", null, ContentValues().apply { put("started", now) })
                 main.post {
-                    if (state != "connected" || recording != null) {
+                    if (state != "connected" || recording != null || streams.activePpi()) {
                         dbExec.execute {
                             runCatching {
                                 db.writableDatabase.update("sessions", ContentValues().apply {

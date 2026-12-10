@@ -50,11 +50,17 @@ class SovereignCopy {
   static String get exportCsv => 'Export CSV';
   static String get dailyCheckin => _p('Longevity · Check-in zilnic', 'Longevity · Daily check-in');
   static String get checkinHelp => _p(
-        'Date introduse manual. Nu sunt estimări medicale și nu provin automat din Polar.',
-        'Self-reported data. Not medical estimates and not auto-inferred from Polar.',
+        'Introdu somnul și energia. În repaus, poți prelua pulsul curent de la senzor.',
+        'Enter sleep and energy. While resting, you can copy your current sensor reading.',
       );
   static String get sleepHours => _p('Somn (ore, 0–24)', 'Sleep (hours, 0–24)');
   static String get restingOptional => _p('Puls în repaus (bpm, opțional)', 'Resting heart rate (bpm, optional)');
+  static String get polarCapture => _p('Captură Polar · 60 s', 'Polar capture · 60 s');
+  static String get ppiPrompt => _p('Pentru PPI, stai în repaus și pune brățara în modul senzor. Pornirea PPI poate opri o înregistrare internă sau de înot de pe brățară. Pornești citirea?', 'For PPI, rest and use sensor mode. Starting PPI can stop an internal or swimming recording on the sensor. Start reading?');
+  static String get startCapture => _p('Pornește citirea', 'Start reading');
+  static String get stopCapture => _p('Oprește citirea', 'Stop reading');
+  static String get useSensor => _p('Preia pulsul curent', 'Use current sensor reading');
+  static String get signalMissing => _p('Așteaptă un puls valid de la senzor.', 'Waiting for a fresh sensor reading.');
   static String get saveCheckin => _p('Salvează check-in', 'Save check-in');
   static String get sleepAverage => _p('Somn mediu, ultimele 7 înregistrări: ', 'Average sleep, last 7 entries: ');
   static String get sleep => _p('Somn ', 'Sleep ');
@@ -62,8 +68,8 @@ class SovereignCopy {
   static String get resting => _p('/5 · Repaus ', '/5 · Resting ');
   static String get autoRecord => _p('Pornește pulsul cu antrenamentul', 'Auto-start HR with workouts');
   static String get autoRecordHelp => _p(
-        'Opțional: senzorul trebuie să fie deja conectat. Înregistrarea se încheie cu sesiunea.',
-        'Optional: sensor must already be connected. Recording stops automatically when the session ends.',
+        'Opțional: înregistrarea pornește și dacă senzorul se conectează în timpul sesiunii. Înregistrarea se încheie cu sesiunea.',
+        'Optional: recording also starts if the sensor connects during the session. Recording stops automatically when the session ends.',
       );
   static String get personalCeiling => _p('Prag personal de atenționare (bpm, opțional)', 'Personal HR ceiling alert (bpm, optional)');
   static String get saveCeiling => _p('Salvează pragul personal', 'Save personal ceiling');
