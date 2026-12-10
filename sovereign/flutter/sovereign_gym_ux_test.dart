@@ -251,7 +251,12 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(0), '7.5');
     await tester.enterText(find.byType(TextField).at(1), '52');
-    await tester.ensureVisible(find.text('Save check-in'));
+    // The screen is a lazy ListView: the button is not built until scrolled to.
+    await tester.scrollUntilVisible(
+      find.text('Save check-in'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Save check-in'));
     await tester.pumpAndSettle();
 
