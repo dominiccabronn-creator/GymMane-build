@@ -18,6 +18,13 @@ void main() {
     expect(blend, greaterThan(0));
     expect(blend, lessThan(1));
   });
+  test('two and three pose exercises spend the same time dissolving', () {
+    const halfFade = 60 / 2400;
+    final two = exerciseArtFrameAt(2, .5 - halfFade);
+    final three = exerciseArtFrameAt(3, .25 - halfFade);
+    expect(two.blend, closeTo(three.blend, .001));
+    expect(two.blend, closeTo(.5, .01));
+  });
   test('all frames remain within source bounds', () {
     for (final n in [2, 3, 5]) {
       for (var i = 0; i <= 100; i++) {

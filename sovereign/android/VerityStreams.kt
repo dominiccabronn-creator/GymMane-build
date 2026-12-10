@@ -14,6 +14,15 @@ import kotlin.math.sqrt
 @Suppress("DEPRECATION")
 internal class VerityStreams(private val resetLink: () -> Unit) {
     companion object {
+        fun header(kind: Int): String {
+            val fields = when (kind) {
+                1 -> "ppg0,ppg1,ppg2,ambient"
+                2 -> "x_mg,y_mg,z_mg"
+                else -> "ppi_ms,error_ms,bpm,quality_flags"
+            }
+            return "frame_time_ns,index_in_frame,$fields"
+        }
+
         private fun pmd(short: String) = UUID.fromString("fb005c$short-02e7-f387-1cad-8acd2d8df0c8")
         val service = pmd("80")
         val control = pmd("81")
@@ -26,6 +35,9 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
     private var phase = Phase.IDLE
     private val response = java.io.ByteArrayOutputStream()
     private var type = 0
+    private var output: WorkoutStreamFile? = null
+    private var exportable = false
+    private var stopRequested = false
     private var rows = 0
     private var factor = 1f
     private var csv = StringBuilder()
@@ -39,9 +51,9 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
     }
 
     fun status() = mapOf("type" to type, "active" to (phase != Phase.IDLE), "live" to (phase == Phase.LIVE),
-        "rows" to rows, "error" to issue, "rmssd" to if (pairs >= 10) sqrt(squared / pairs) else null)
+        "exportable" to exportable, "rows" to rows, "error" to issue, "rmssd" to if (pairs >= 10) sqrt(squared / pairs) else null)
     fun activePpi() = type == 3 && phase != Phase.IDLE
-    fun export(): String { check(rows > 0 && phase == Phase.IDLE); return csv.toString() }
+    fun export(): String { check(exportable && rows > 0 && phase == Phase.IDLE); return csv.toString() }
 
     private fun advance(next: Phase, delay: Long = 10000) {
         phase = next
@@ -49,7 +61,7 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
         main.postDelayed(timeout, delay)
     }
 
-    fun start(g: BluetoothGatt, kind: Int) {
+    fun start(g: BluetoothGatt, kind: Int, output: WorkoutStreamFile? = null) {
         require(kind in 1..3)
         check(phase == Phase.IDLE && g.getService(service) != null)
         type = kind
@@ -59,8 +71,10 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
         squared = 0.0
         factor = 1f
         issue = ""
-        val fields = when (kind) { 1 -> "ppg0,ppg1,ppg2,ambient"; 2 -> "x_mg,y_mg,z_mg"; else -> "ppi_ms,error_ms,bpm,quality_flags" }
-        csv = StringBuilder("frame_time_ns,index_in_frame,$fields\n")
+        csv = StringBuilder(header(kind)).append('\n')
+        this.output = output
+        exportable = output == null
+        stopRequested = false
         gatt = g
         advance(Phase.MTU)
         if (!g.requestMtu(232)) fail("Could not request Polar MTU")
@@ -141,18 +155,23 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
                 if (settings) { command(2, selected.toByteArray(), Phase.START); return }
             } catch (_: RuntimeException) { fail("Unsupported Polar settings", start); return }
             advance(Phase.LIVE, 60000)
+            if (output != null) main.removeCallbacks(timeout)
+            if (stopRequested) stop()
         } else if (id == data && phase == Phase.LIVE && bytes.firstOrNull()?.toInt() == type) {
             try {
+                val file = output
+                val batch = StringBuilder()
                 PolarFrame.decode(bytes, type, factor) { time, index, values ->
-                    if (rows < 12000) {
-                        csv.append(time).append(',').append(index)
-                        values.forEach { csv.append(',').append(it) }
-                        csv.append('\n')
+                    if (file != null || rows < 12000) {
+                        batch.append(time).append(',').append(index)
+                        values.forEach { batch.append(',').append(it) }
+                        batch.append('\n')
                         rows++
                         if (type == 3) updateIntervals(values)
                     }
                 }
-                if (rows >= 12000) stop()
+                if (file != null) file.append(batch.toString()) else csv.append(batch)
+                if (file == null && rows >= 12000) stop()
             } catch (_: RuntimeException) { issue = "Unsupported or truncated Polar frame"; stop() }
         }
     }
@@ -165,6 +184,7 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
     }
 
     fun stop() {
+        stopRequested = true
         if (phase == Phase.LIVE) command(3, byteArrayOf(), Phase.STOP)
     }
 
@@ -178,5 +198,6 @@ internal class VerityStreams(private val resetLink: () -> Unit) {
         main.removeCallbacks(timeout)
         phase = Phase.IDLE
         gatt = null
+        output = null
     }
 }

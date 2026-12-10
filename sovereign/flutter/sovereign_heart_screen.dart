@@ -704,17 +704,30 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                   const SizedBox(height: 8),
                 ],
                 const SizedBox(height: 20),
-                if (_status['verityStreams'] == true || streamKind != null) ...[
+                if (_status['verityStreams'] == true || streamKind != null || (_status['plannedStream'] ?? 0) != 0) ...[
+                  SovereignSectionTitle(SovereignCopy.workoutCsv),
+                  Text(SovereignCopy.workoutCsvHelp),
+                  Wrap(spacing: 8, children: [
+                    for (final entry in {0: SovereignCopy.hrOnly, 1: 'PPG', 2: 'ACC'}.entries)
+                      ChoiceChip(
+                        label: Text(entry.value),
+                        selected: entry.key == ((_status['workoutStream'] as int? ?? 0) != 0
+                            ? _status['workoutStream'] : _status['plannedStream']),
+                        onSelected: _busy || (streamActive && entry.key != 0) ? null :
+                            (_) => _action('workoutStream', {'type': entry.key}),
+                      ),
+                  ]),
+                  const SizedBox(height: 14),
                   SovereignSectionTitle(SovereignCopy.polarCapture),
                   Wrap(spacing: 8, children: [
                     for (final entry in kinds.entries)
                       OutlinedButton(
-                        onPressed: _busy || streamActive || _status['verityStreams'] != true ||
+                        onPressed: _busy || streamActive || _status['workoutStream'] != 0 || _status['verityStreams'] != true ||
                             (entry.key == 3 && (recording || fit.session?.complete == false))
                             ? null : () => _startStream(entry.key),
                         child: Text(entry.value),
                       ),
-                    if (streamActive)
+                    if (streamActive && _status['workoutStream'] == 0)
                       TextButton(onPressed: stream['live'] == true ? () => _action('stopStream') : null,
                           child: Text(SovereignCopy.stopCapture)),
                   ]),
@@ -722,7 +735,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                   if (stream['rmssd'] is num)
                     Text('RMSSD (PPI) · ${(stream['rmssd'] as num).toStringAsFixed(1)} ms'),
                   if ((stream['error'] ?? '') != '') Text(stream['error'].toString()),
-                  if (!streamActive && (stream['rows'] as int? ?? 0) > 0 && streamKind != null)
+                  if (!streamActive && stream['exportable'] == true && (stream['rows'] as int? ?? 0) > 0 && streamKind != null)
                     TextButton(onPressed: () => _exportStream(streamKind), child: Text(SovereignCopy.exportCsv)),
                   const SizedBox(height: 14),
                 ],

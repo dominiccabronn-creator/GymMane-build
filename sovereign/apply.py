@@ -39,6 +39,7 @@ anchor = '    <uses-permission android:name="android.permission.BLUETOOTH_CONNEC
 replace(manifest, anchor, anchor + '\n    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>')
 copy("android/SovereignHeartBridge.kt", k + "SovereignHeartBridge.kt")
 copy("android/VerityStreams.kt", k + "VerityStreams.kt")
+copy("android/WorkoutStreamFile.kt", k + "WorkoutStreamFile.kt")
 java_package = "android/app/src/main/java/com/gymmane/app/"
 (root / java_package).mkdir(parents=True, exist_ok=True)
 copy("android/PolarFrame.java", java_package + "PolarFrame.java")

@@ -54,8 +54,10 @@ replace("class _ArtPainter extends CustomPainter {",
   final ascending = step < count - 1;
   final from = ascending ? step : steps - step;
   final to = ascending ? from + 1 : from - 1;
-  final blend = fraction < 0.86 ? 0.0 :
-      Curves.easeInOut.transform(((fraction - 0.86) / 0.14).clamp(0.0, 1.0));
+  // Aim for a 120 ms dissolve even when illustrations have different frame counts.
+  final fade = (steps * 120 / 2400).clamp(0.10, 0.30);
+  final blend = fraction <= 1 - fade ? 0.0 :
+      Curves.easeInOut.transform(((fraction - (1 - fade)) / fade).clamp(0.0, 1.0));
   return (from: from, to: to, blend: blend);
 }
 
