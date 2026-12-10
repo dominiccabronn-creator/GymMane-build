@@ -1,0 +1,71 @@
+# Reproducible local Docker container for zero-cost GymMane Sovereign audits (unsigned only).
+# Matches .github/workflows/audit-sovereign.yml toolchain pins:
+#   - Temurin / Ubuntu OpenJDK 17
+#   - Flutter 3.41.9
+#   - Android SDK platform 36 + build-tools 36.0.0
+#   - Gradle 8.14 + Kotlin CLI 2.0.21
+#
+# Build once:
+#   docker build -f Dockerfile.audit -t gymmane-sovereign-audit .
+# Run anytime (0 GitHub Actions minutes):
+#   docker run --rm -v "$PWD:/builder:ro" -v "$PWD/.local-audit-out:/out" gymmane-sovereign-audit
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    FLUTTER_VERSION=3.41.9 \
+    GRADLE_VERSION=8.14 \
+    KOTLIN_VERSION=2.0.21 \
+    ANDROID_CMDLINE_ZIP=commandlinetools-linux-11076708_latest.zip \
+    ANDROID_HOME=/opt/android-sdk \
+    ANDROID_SDK_ROOT=/opt/android-sdk \
+    FLUTTER_ROOT=/opt/flutter \
+    GRADLE_HOME=/opt/gradle \
+    KOTLIN_HOME=/opt/kotlinc
+
+ENV PATH="${FLUTTER_ROOT}/bin:${GRADLE_HOME}/bin:${KOTLIN_HOME}/bin:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash \
+      ca-certificates \
+      curl \
+      git \
+      libglu1-mesa \
+      openjdk-17-jdk-headless \
+      python3 \
+      unzip \
+      xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Android SDK 36 (cmdline-tools + platform-tools + android-36 + build-tools 36.0.0)
+RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
+    && curl -fsSL "https://dl.google.com/android/repository/${ANDROID_CMDLINE_ZIP}" -o /tmp/cmdline-tools.zip \
+    && unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-unpack \
+    && mv /tmp/cmdline-unpack/cmdline-tools "${ANDROID_HOME}/cmdline-tools/latest" \
+    && rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-unpack \
+    && yes | sdkmanager --licenses >/dev/null || true \
+    && sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+# Pinned Gradle 8.14 & Kotlin CLI 2.0.21
+RUN curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip \
+    && unzip -q /tmp/gradle.zip -d /opt \
+    && mv "/opt/gradle-${GRADLE_VERSION}" "${GRADLE_HOME}" \
+    && rm -f /tmp/gradle.zip \
+    && curl -fsSL "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip" -o /tmp/kotlinc.zip \
+    && unzip -q /tmp/kotlinc.zip -d /opt \
+    && rm -f /tmp/kotlinc.zip
+
+# Pinned Flutter 3.41.9
+RUN git clone --depth 1 --branch "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "${FLUTTER_ROOT}" \
+    && git config --system --add safe.directory "${FLUTTER_ROOT}" \
+    && flutter config --no-analytics \
+    && flutter precache --android
+
+# Run unprivileged by default
+RUN useradd -m -s /bin/bash auditor \
+    && mkdir -p /out /tmp/sovereign-work \
+    && chown -R auditor:auditor "${FLUTTER_ROOT}" "${ANDROID_HOME}" /out /tmp/sovereign-work
+
+USER auditor
+WORKDIR /tmp/sovereign-work
+
+ENTRYPOINT ["bash", "/builder/scripts/local_audit.sh", "--work-dir", "/tmp/sovereign-work/upstream", "--out-dir", "/out"]
