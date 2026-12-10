@@ -25,6 +25,7 @@ for patch in \
   apply_fasting_intelligence.py \
   apply_command_center.py \
   apply_intelligence_copy.py \
+  apply_motion_pilot25.py \
   apply_attribution.py \
   apply_data_sovereignty.py
 do

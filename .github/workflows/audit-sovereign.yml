@@ -107,7 +107,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          flutter test test/sovereign_gym_ux_test.dart test/i18n_test.dart test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart test/sovereign_workout_link_test.dart test/smart_rest_advisor_test.dart test/motion_lite_test.dart test/training_intelligence_test.dart test/daily_readiness_test.dart test/custom_workout_advanced_test.dart test/biomarker_record_test.dart test/nutrition_intelligence_test.dart test/fasting_intelligence_test.dart test/weekly_intelligence_test.dart --machine | tee output/custom-routine-tests.jsonl
+          flutter test test/sovereign_motion_pilot_test.dart test/sovereign_gym_ux_test.dart test/i18n_test.dart test/sovereign_routine_qa_test.dart test/routines_test.dart test/routine_session_edit_test.dart test/progression_test.dart test/continue_session_test.dart test/heart_coach_test.dart test/sovereign_workout_link_test.dart test/smart_rest_advisor_test.dart test/motion_lite_test.dart test/training_intelligence_test.dart test/daily_readiness_test.dart test/custom_workout_advanced_test.dart test/biomarker_record_test.dart test/nutrition_intelligence_test.dart test/fasting_intelligence_test.dart test/weekly_intelligence_test.dart --machine | tee output/custom-routine-tests.jsonl
 
       - name: Run focused Data Sovereignty tests
         if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.overlay.outputs.data_sovereignty == 'true' }}
