@@ -80,6 +80,7 @@ jobs:
           python3 ../builder/sovereign/apply_fasting_intelligence.py .
           python3 ../builder/sovereign/apply_command_center.py .
           python3 ../builder/sovereign/apply_intelligence_copy.py .
+          python3 ../builder/sovereign/apply_attribution.py .
           if [[ -f ../builder/sovereign/apply_data_sovereignty.py ]]; then
             python3 ../builder/sovereign/apply_data_sovereignty.py .
             echo "data_sovereignty=true" >> "$GITHUB_OUTPUT"
