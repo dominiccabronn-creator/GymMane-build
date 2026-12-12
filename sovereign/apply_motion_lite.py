@@ -4,6 +4,8 @@ from pathlib import Path
 import shutil
 import sys
 
+from motion_poses import generate
+
 root = Path(sys.argv[1]).resolve()
 source = Path(__file__).resolve().parent
 p = root / "lib/widgets/exercise_art.dart"
@@ -15,28 +17,65 @@ def replace(old, new):
         raise SystemExit(f"Motion Lite anchor mismatch: {old[:100]!r}")
     s = s.replace(old, new, 1)
 
-# Existing source art and exercise IDs remain unchanged.
+replace("import 'shimmer.dart';", "import 'exercise_motion.dart';\nimport 'shimmer.dart';")
 replace("  static const _cycle = Duration(milliseconds: 1560);",
-        "  static const _cycle = Duration(milliseconds: 2400);")
-replace("  bool _failed = false;\n\n  @override\n  void initState()",
-        """  bool _failed = false;
+        """  static const _cycle = Duration(milliseconds: 2400);
+  bool get _motion => widget.live && hasExerciseMotion(widget.slug);
   bool _reduceMotion = false;
+  int _request = 0;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduce = MediaQuery.disableAnimationsOf(context);
     if (reduce != _reduceMotion) {
       _reduceMotion = reduce;
-      if (reduce) _c?.reset();
+      _c?.reset();
       _sync();
     }
-  }
-
-  @override
-  void initState()""")
+  }""")
+replace("""    if (old.slug != widget.slug || old.loops != widget.loops) {
+      _c?.reset();
+      _sync();
+    }
+    if (old.slug != widget.slug) {
+      _art = null;
+      _failed = false;
+      _fetch();
+    }
+    if (old.live != widget.live) {
+      if (widget.live && (_art?.frames.length ?? 0) < 2) {
+        _fetch();
+      } else {
+        _sync();
+      }
+    }""", """    if (old.slug != widget.slug || old.live != widget.live) {
+      _c?.reset();
+      _art = null;
+      _failed = false;
+      _fetch();
+    } else if (old.loops != widget.loops) {
+      _c?.reset();
+      _sync();
+    }""")
+replace("    if (widget.slug.isEmpty) return;", """    final request = ++_request;
+    _sync();
+    if (_motion || widget.slug.isEmpty) return;""")
+replace("if (!mounted || slug != widget.slug)", "if (!mounted || request != _request)")
+replace("if (mounted && slug == widget.slug)", "if (mounted && request == _request)")
 replace("    if (widget.live && (_art?.frames.length ?? 0) > 1) {",
-        "    if (widget.live && !_reduceMotion && (_art?.frames.length ?? 0) > 1) {")
+        """    final moving = _motion ? widget.slug != 'plank' : (_art?.frames.length ?? 0) > 1;
+    if (widget.live && !_reduceMotion && moving) {""")
+replace("      if (!c.isAnimating", """      c.duration = _motion ? const Duration(milliseconds: 3200) : _cycle;
+      if (!c.isAnimating""")
+replace("    } else if (art == null) {", """    } else if (_motion) {
+      child = RepaintBoundary(
+        child: CustomPaint(
+          painter: ExerciseMotionPainter(widget.slug, gc, _reduceMotion || widget.slug == 'plank' ? null : _c),
+          size: Size.infinite,
+        ),
+      );
+    } else if (art == null) {""")
 replace("    } else if (widget.live && art.frames.length > 1 && _c != null) {",
         "    } else if (widget.live && !_reduceMotion && art.frames.length > 1 && _c != null) {")
 
@@ -48,14 +87,15 @@ replace("class _ArtPainter extends CustomPainter {",
 ({int from, int to, double blend}) exerciseArtFrameAt(int count, double progress) {
   if (count < 2) return (from: 0, to: 0, blend: 0.0);
   final steps = (count - 1) * 2;
-  final pos = progress.clamp(0.0, 1.0) * steps;
+  // Centre each dissolve between poses, so the first frame is already
+  // moving toward the next pose after half a step on first playback.
+  final fade = (steps * 120 / 2400).clamp(0.10, 0.30);
+  final pos = progress.clamp(0.0, 1.0) * steps + .5 - fade / 2;
   final step = pos.floor() % steps;
   final fraction = pos - pos.floor();
   final ascending = step < count - 1;
   final from = ascending ? step : steps - step;
   final to = ascending ? from + 1 : from - 1;
-  // Aim for a 120 ms dissolve even when illustrations have different frame counts.
-  final fade = (steps * 120 / 2400).clamp(0.10, 0.30);
   final blend = fraction <= 1 - fade ? 0.0 :
       Curves.easeInOut.transform(((fraction - (1 - fade)) / fade).clamp(0.0, 1.0));
   return (from: from, to: to, blend: blend);
@@ -103,4 +143,20 @@ p.write_text(s, encoding="utf-8")
 target = root / "test/motion_lite_test.dart"
 assert not target.exists()
 shutil.copyfile(source / "flutter/motion_lite_test.dart", target)
-print("Motion Lite: original vector assets preserved; slower cycle, reduced ghosting, tonal shading and reduced-motion support.")
+shutil.copyfile(source / "flutter/exercise_motion.dart", p.with_name("exercise_motion.dart"))
+p.with_name("motion_samples.dart").write_text(generate(), encoding="utf-8")
+print("Exercise motion: continuous demos and centred vector transitions installed.")
+
+# The notes navigation test waits for all tickers to settle. Live bench press
+# now starts synchronously and loops indefinitely, even without an asset bundle.
+p = root / "test/exercise_notes_test.dart"
+s = p.read_text(encoding="utf-8")
+replace("""    addNotes(10);
+    await tester.pumpWidget(_host(ExerciseDetailScreen.new));""",
+        """    addNotes(10);
+    // Keep the looping exercise demo still while testing notes navigation.
+    await tester.pumpWidget(_host(() => const MediaQuery(
+      data: MediaQueryData(disableAnimations: true),
+      child: ExerciseDetailScreen(),
+    )));""")
+p.write_text(s, encoding="utf-8")
