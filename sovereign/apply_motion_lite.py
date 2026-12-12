@@ -146,3 +146,17 @@ shutil.copyfile(source / "flutter/motion_lite_test.dart", target)
 shutil.copyfile(source / "flutter/exercise_motion.dart", p.with_name("exercise_motion.dart"))
 p.with_name("motion_samples.dart").write_text(generate(), encoding="utf-8")
 print("Exercise motion: continuous demos and centred vector transitions installed.")
+
+# The notes navigation test waits for all tickers to settle. Live bench press
+# now starts synchronously and loops indefinitely, even without an asset bundle.
+p = root / "test/exercise_notes_test.dart"
+s = p.read_text(encoding="utf-8")
+replace("""    addNotes(10);
+    await tester.pumpWidget(_host(ExerciseDetailScreen.new));""",
+        """    addNotes(10);
+    // Keep the looping exercise demo still while testing notes navigation.
+    await tester.pumpWidget(_host(() => const MediaQuery(
+      data: MediaQueryData(disableAnimations: true),
+      child: ExerciseDetailScreen(),
+    )));""")
+p.write_text(s, encoding="utf-8")
