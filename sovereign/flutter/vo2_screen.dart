@@ -10,6 +10,7 @@ import '../services/screen_awake.dart';
 import '../state/fit_state.dart';
 
 String _p(String ro, String en) => SovereignLocale.pick(ro, en);
+String get vo2CoachTitle => _p('Antrenor VO₂max', 'VO₂max Coach');
 String _time(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 String _name(Protocol p) => switch (p) {
   Protocol.four => _p('4 × 4 norvegian', 'Norwegian 4 × 4'),
@@ -294,7 +295,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
         if (!popped && running) setState(() => _pause(_p('Pauză', 'Paused')));
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('VO₂max Coach')),
+        appBar: AppBar(title: Text(vo2CoachTitle)),
         body: ListView(padding: const EdgeInsets.all(12), children: [
           _card([
             _title('Polar  ·  ${pulse ?? "—"} bpm  ${pulse != null && max != null ? "Z${HeartZones.zone(pulse, max)}" : ""}'),
@@ -380,12 +381,12 @@ class _WalkState extends State<_Walk> {
     final estimate = rockport(age: p.age, kg: p.weightKg, sex: p.sex, seconds: secs, finishBpm: int.tryParse(pulse.trim()) ?? 0);
     return AlertDialog(
       scrollable: true,
-      title: const Text('Rockport · 1,609 km'),
+      title: Text(_p('Rockport · 1,609 km', 'Rockport · 1 mile')),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(_p('Doar pentru un test de mers rapid de o milă pe teren plat, fără alergare. Adulți sănătoși de 30–69 ani. Estimare orientativă, nu măsurare directă.',
             'Only for a brisk one-mile walk on level ground without running. Healthy adults aged 30–69. Estimate only, not a direct measurement.')),
         CheckboxListTile(contentPadding: EdgeInsets.zero, value: confirmed,
-          title: Text('${_p("Confirm profilul", "Confirm profile")} · ${p.age} · ${p.weightKg} kg · ${p.sex}'),
+          title: Text('${_p("Confirm profilul", "Confirm profile")} · ${p.age} · ${p.weightKg} kg · ${p.sex == 'male' ? _p('masculin','male') : _p('feminin','female')}'),
           onChanged: (v) => setState(() => confirmed = v == true)),
         TextField(decoration: InputDecoration(labelText: _p('Timp mm:ss', 'Time mm:ss')), onChanged: (v) => setState(() => duration = v)),
         TextField(decoration: InputDecoration(labelText: _p('Puls la final (bpm)', 'Finishing HR (bpm)')),

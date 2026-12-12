@@ -47,7 +47,7 @@ edit(heart, "import 'dart:async';", "import 'dart:async';\n\nimport 'vo2_screen.
 edit(heart, "                SovereignCard(\n                  borderColor: recording",
      '''                FilledButton.icon(
                   icon: const Icon(Icons.monitor_heart_outlined),
-                  label: const Text('VO₂max Coach'),
+                  label: Text(vo2CoachTitle),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const Vo2Screen()),
                   ),
