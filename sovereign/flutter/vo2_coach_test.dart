@@ -51,6 +51,31 @@ void main() {
     expect(score(70, 900), isNull);
   });
 
+  test('full active recovery extension is limited to 90 seconds', () {
+    final s = AerobicSession(Protocol.sixty, 2, 200, null, 60);
+    for (var i = 0; i < 809; i++) { s.tick(150); }
+    expect(s.extra, 90);
+    expect(s.remaining, 1);
+    expect(s.cue(150), Cue.extend);
+    s.tick(150);
+    expect(s.phase.stage, Stage.work);
+    expect(s.phase.round, 2);
+    expect(s.extra, 0);
+  });
+
+  test('recovery sampling and progressive history survive a round trip', () {
+    final s = AerobicSession(Protocol.progressive, 3, 200, null, null);
+    while (s.phase.stage != Stage.cool) { s.tick(130); }
+    for (var i = 0; i < 300; i++) { s.tick(i < 60 ? 115 : 99); }
+    final row = s.report(DateTime(2026)).json();
+    final logs = AerobicLog.decode([row, row, {...row, 'zones': [-1]}, {...row, 'name': 'bad'}]);
+    expect(logs.length, 2);
+    expect(logs.first.first, 15);
+    expect(logs.first.second, 31);
+    expect(nextDose(logs, 2, false), 4);
+    expect(nextDose(logs, 2, true), 1);
+  });
+
   testWidgets('Polar disconnect suspends a session until manual resume', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;

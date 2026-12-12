@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../l10n/sovereign_locale.dart';
 import '../services/heart_zones.dart';
 import '../services/vo2_coach.dart';
+import '../services/screen_awake.dart';
 import '../state/fit_state.dart';
 
 String _p(String ro, String en) => SovereignLocale.pick(ro, en);
@@ -43,10 +44,11 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   Timer? timer;
   final clock = Stopwatch()..start();
   int last = 0, generation = 0;
+  int? waitingFor;
   bool polling = false, foreground = true, voice = false, preparing = false;
   int? bpm, maximum, ceiling;
   Protocol plan = Protocol.steady;
-  int level = 0;
+  int level = 0, visible = 10;
   int? manualDose;
   AerobicSession? session;
   String? pauseReason;
@@ -86,6 +88,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer?.cancel();
+    if (running) _releaseScreen();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_native('closeCoach'));
     super.dispose();
@@ -115,10 +118,21 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   void _notice(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   void _say(String text) {
-    if (voice && foreground) unawaited(_native('speakCoach', text));
+    if (!voice || !foreground) return;
+    unawaited(_native('speakCoach', text).then((ok) {
+      if (!ok && mounted && voice && foreground) {
+        setState(() => voice = false);
+        _notice(_p('Voce indisponibilă. Urmărește ecranul.', 'Voice unavailable. Follow the screen.'));
+      }
+    }));
+  }
+
+  void _releaseScreen() {
+    if (!fit.keepScreenOn || !fit.isSessionActive) unawaited(ScreenAwake.keepOn(false));
   }
 
   void _pause(String reason) {
+    _releaseScreen();
     session?.interrupt();
     pauseReason = reason;
     _say(reason);
@@ -147,23 +161,26 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     final s = session;
     if (s != null && running) {
       final now = clock.elapsed.inSeconds;
-      if (bpm == null || maximum != s.maxHr || now - last > 2) {
+      if (bpm == null || maximum != s.maxHr || ceiling != s.ceiling || now - last > 2) {
         _pause(lost);
       } else if (ceiling != null && bpm! >= ceiling!) {
         _pause(alert);
       } else {
         final before = s.index, extra = s.extra;
+        final threshold = s.recoveryLimit;
         while (last < now && !s.done) {
           last++;
           s.tick(bpm!);
           if (before != s.index) break;
         }
         if (s.done) {
+          _releaseScreen();
           session = null;
           fit.saveAerobicLog(s.report(DateTime.now()));
           _say(_p('Sesiune terminată.', 'Session complete.'));
           _notice(_p('Raport salvat în istoric.', 'Report saved to history.'));
-        } else if (before != s.index && extra == 90 && bpm! > s.recoveryLimit) {
+        } else if (before != s.index && extra == 90 && bpm! > threshold) {
+          waitingFor = threshold;
           _pause(_p('Mai ai nevoie de recuperare. Reia manual când ești pregătit.', 'More recovery needed. Resume manually when ready.'));
         } else {
           final cue = s.cue(bpm!);
@@ -179,9 +196,11 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _start() {
+    unawaited(ScreenAwake.keepOn(true));
     final s = session ?? AerobicSession(plan, dose, maximum!, ceiling, fit.readinessFor(DateTime.now())?.restingBpm);
     setState(() {
       session = s;
+      waitingFor = null;
       last = clock.elapsed.inSeconds;
       lastSpeech = last;
       lastCue = s.cue(bpm!);
@@ -191,8 +210,9 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _stop() {
+    _releaseScreen();
     unawaited(_native('silenceCoach'));
-    setState(() { session = null; pauseReason = null; });
+    setState(() { session = null; pauseReason = null; waitingFor = null; });
   }
 
   Widget _card(List<Widget> children) => Card(child: Padding(
@@ -260,10 +280,14 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     final blocked = symptoms || (tired && plan != Protocol.steady);
     final conflict = max != null && limit != null &&
         limit <= (max * (plan == Protocol.four ? .85 : plan == Protocol.steady ? .60 : .75)).ceil();
-    final warning = blocked ? _p('Verifică starea de azi înainte de a continua.', 'Review today’s check-in before continuing.')
+    final changed = s != null && max != null && (max != s.maxHr || limit != s.ceiling);
+    final warning = changed ? _p('Setările s-au schimbat. Oprește și începe o sesiune nouă.', 'Settings changed. Stop and start a new session.')
+        : blocked ? _p('Verifică starea de azi înainte de a continua.', 'Review today’s check-in before continuing.')
         : max == null || pulse == null ? _p('Conectează Polar și salvează HRmax pe ecranul anterior.', 'Connect Polar and save HRmax on the previous screen.')
         : conflict ? _p('Ținta depășește pragul personal. Alege un efort mai ușor.', 'Target conflicts with your ceiling. Choose an easier effort.')
-        : limit != null && pulse >= limit ? alert : null;
+        : limit != null && pulse >= limit ? alert
+        : waitingFor != null && pulse > waitingFor!
+            ? _p('Așteaptă până la cel mult $waitingFor bpm.', 'Wait until at or below $waitingFor bpm.') : null;
     return PopScope(
       canPop: s == null,
       onPopInvokedWithResult: (popped, _) {
@@ -318,7 +342,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       if (tests.length >= 2) Text('Δ Rockport  ${number(tests.first.score! - tests[1].score!)} mL/kg/min'),
       _title(_p('Istoric local', 'Local history')),
       if (logs.isEmpty) Text(_p('Nicio sesiune finalizată.', 'No completed sessions.')),
-      for (final r in logs) ExpansionTile(
+      for (final r in logs.take(visible)) ExpansionTile(
         key: ObjectKey(r),
         title: Text(r.score == null ? _name(Protocol.values.byName(r.name)) : 'Rockport ≈ ${number(r.score!)} mL/kg/min'),
         subtitle: Text(MaterialLocalizations.of(context).formatShortDate(r.at)),
@@ -330,6 +354,10 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
           ],
           TextButton(onPressed: () => setState(() => fit.removeAerobicLog(r)), child: Text(_p('Șterge', 'Delete'))),
         ],
+      ),
+      if (logs.length > visible) TextButton(
+        onPressed: () => setState(() => visible += 10),
+        child: Text(_p('Mai multe', 'Load more')),
       ),
     ]);
   }
