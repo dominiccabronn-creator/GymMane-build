@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import '../services/file_share.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +14,11 @@ import '../state/fit_state.dart';
 
 String _p(String ro, String en) => SovereignLocale.pick(ro, en);
 String get vo2CoachTitle => _p('Antrenor VO₂max', 'VO₂max Coach');
+String _sport(Sport sport) => switch (sport) {
+  Sport.run => _p('Alergare', 'Running'),
+  Sport.bike => _p('Bicicletă', 'Cycling'),
+  Sport.indoorBike => _p('Bicicletă magnetică', 'Indoor magnetic bike'),
+};
 String _time(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 String _name(Protocol p) => switch (p) {
   Protocol.four => _p('4 × 4 norvegian', 'Norwegian 4 × 4'),
@@ -48,6 +56,22 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   int? waitingFor;
   bool polling = false, foreground = true, voice = false, preparing = false;
   int? bpm, maximum, ceiling;
+  Sport sport = Sport.run;
+  int? resistance;
+  bool get indoor => sport == Sport.indoorBike;
+
+  String _guidance(AerobicSession s, Cue cue) {
+    if (!indoor || cue == Cue.extend) return _cue(cue);
+    if (cue == Cue.ease) return _p('Redu rezistența și încetinește.', 'Reduce resistance and slow down.');
+    if (s.phase.stage != Stage.work) {
+      return _p('Pedalează ușor, cu rezistență mică.', 'Pedal easily with low resistance.');
+    }
+    if (s.plan != Protocol.steady) return _cue(cue);
+    return _p('Pedalează constant, la un ritm la care poți conversa.',
+        'Pedal steadily at a conversational pace.');
+  }
+
+  AerobicLog? latest;
   Protocol plan = Protocol.steady;
   int level = 0, visible = 10;
   int? manualDose;
@@ -61,7 +85,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   int get dose => manualDose ?? switch (plan) {
     Protocol.four => 4,
     Protocol.steady => [15, 25, 40][level],
-    Protocol.progressive => nextDose(fit.aerobicLogs, [2, 4, 6][level], tired),
+    Protocol.progressive => [2, 4, 6][level],
     _ => [4, 6, 8][level],
   };
 
@@ -177,7 +201,10 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
         if (s.done) {
           _releaseScreen();
           session = null;
-          fit.saveAerobicLog(s.report(DateTime.now()));
+          final entry = s.report(DateTime.now());
+          latest = entry;
+          fit.saveAerobicLog(entry);
+          unawaited(_rate(s, entry));
           _say(_p('Sesiune terminată.', 'Session complete.'));
           _notice(_p('Raport salvat în istoric.', 'Report saved to history.'));
         } else if (before != s.index && extra == 90 && bpm! > threshold) {
@@ -186,7 +213,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
         } else {
           final cue = s.cue(bpm!);
           if (before != s.index || (cue != lastCue && (cue == Cue.ease || now - lastSpeech >= 12))) {
-            _say('${_stage(s.phase.stage)}. ${_cue(cue)}');
+            _say('${_stage(s.phase.stage)}. ${_guidance(s, cue)}');
             lastCue = cue;
             lastSpeech = now;
           }
@@ -198,7 +225,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   void _start() {
     unawaited(ScreenAwake.keepOn(true));
-    final s = session ?? AerobicSession(plan, dose, maximum!, ceiling, fit.readinessFor(DateTime.now())?.restingBpm);
+    final s = session ?? AerobicSession(plan, dose, maximum!, ceiling, fit.readinessFor(DateTime.now())?.restingBpm,
+        sport: sport, resistance: indoor ? resistance : null);
     setState(() {
       session = s;
       waitingFor = null;
@@ -207,7 +235,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       lastCue = s.cue(bpm!);
       pauseReason = null;
     });
-    _say('${_stage(s.phase.stage)}. ${_cue(lastCue!)}');
+    _say('${_stage(s.phase.stage)}. ${_guidance(s, lastCue!)}');
   }
 
   void _stop() {
@@ -225,12 +253,106 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   Widget _title(String label) => Text(label, style: Theme.of(context).textTheme.titleMedium);
 
+  Future<void> _rate(AerobicSession finished, AerobicLog entry) async {
+    final rating = await showDialog<int>(context: context, builder: (ctx) => AlertDialog(
+      scrollable: true,
+      title: Text(_p('Cum a fost efortul?', 'How hard did it feel?')),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        _summary(entry),
+        Text(_p('RPE · 1 foarte ușor, 10 maxim', 'RPE · 1 very easy, 10 maximal')),
+        Wrap(children: [for (var i = 1; i <= 10; i++)
+          TextButton(onPressed: () => Navigator.pop(ctx, i), child: Text('$i'))]),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_p('Omite','Skip')))],
+    ));
+    if (!mounted || rating == null) return;
+    final rated = finished.report(entry.at, rpe: rating);
+    if (fit.rateAerobicLog(entry, rated)) setState(() => latest = rated);
+  }
+
+  Widget _summary(AerobicLog entry) {
+    final c = entry.cardio!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${_sport(c.sport)} · ${_name(Protocol.values.byName(entry.name))} · ${_time(entry.seconds)}'),
+      Text(_p('Puls în efort · mediu / maxim', 'Work HR · average / peak') + '  ${c.average} / ${c.peak} bpm'),
+      Text(_p('În țintă / efort total', 'In target / total work') + '  ${_time(c.inTarget)} / ${_time(c.work)}'),
+      Text(_p('Peste țintă', 'Above target') + '  ${_time(c.above)}'),
+      if (c.recovery > 0) Text(_p('Recuperare activă', 'Active recovery') + '  ${_time(c.recovery)} (+${c.extension} s)'),
+      Text(_p('Scădere la 60 / 120 s', 'Drop at 60 / 120 s') + '  ${entry.first ?? "—"} / ${entry.second ?? "—"} bpm'),
+      if (c.resting != null) Text(_p('Puls de repaus', 'Resting pulse') + '  ${c.resting} bpm'),
+      if (c.resistance != null) Text(_p('Rezistență planificată', 'Planned resistance') + ' · ${c.resistance}'),
+      if (c.rpe != null) Text('RPE ${c.rpe}/10'),
+      if (c.interrupted) Text(_p('Sesiune cu întreruperi', 'Interrupted session')),
+    ]);
+  }
+
+  Future<void> _export() async {
+    final records = fit.aerobicLogs.where((r) => r.cardio != null).map((r) => r.json()).toList();
+    try {
+      await shareFile('cardio-coach.json', utf8Bytes(jsonEncode({
+        'version': 1, 'timestampUnit': 'epoch_ms', 'zoneUnit': 'seconds',
+        'first': 'cooldown_drop_60s_bpm', 'second': 'cooldown_drop_120s_bpm',
+        'sessions': records,
+      })), mime: 'application/json');
+    } catch (_) {
+      if (mounted) _notice(_p('Export indisponibil.', 'Export unavailable.'));
+    }
+  }
+
+  Widget _suggestion() {
+    final advice = cardioAdvice(fit.aerobicLogs, sport, plan, dose, maximum, ceiling, tired, DateTime.now(),
+        resistance: indoor ? resistance : null);
+    final message = switch (advice) {
+      Advice.baseline => _p('Comparăm două sesiuni recente de același tip, cu aceeași durată sau aceleași runde și aceleași praguri.', 'Comparison needs two recent matching sessions with the same duration or rounds and HR settings.'),
+      Advice.easy => _p('Verifică starea de azi, întreruperile, efortul și pauzele prelungite. Amână progresia.', 'Review readiness, interruptions, effort and extended recoveries. Defer progression.'),
+      Advice.repeat => _p('Menține programul. Verifică RPE, timpul în țintă și recuperarea.', 'Keep the programme. Review RPE, time in target and recovery.'),
+      Advice.fixed => _p('Păstrează structura 4 × 4 și urmărește recuperarea.', 'Keep the 4 × 4 structure and monitor recovery.'),
+      Advice.longer => _p('Două sesiuni controlate. Poți testa încă 5 minute la același ritm.', 'Two controlled sessions. Consider five more minutes at the same pace.'),
+      Advice.anotherRound => _p('Două sesiuni fără pauze prelungite. Poți încerca o rundă în plus.', 'Two sessions without extended recovery. Consider one more round.'),
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(message),
+      if (advice == Advice.longer || advice == Advice.anotherRound)
+        OutlinedButton(onPressed: () => setState(() => manualDose = dose + (advice == Advice.longer ? 5 : 1)),
+            child: Text(_p('Aplică sugestia', 'Apply suggestion'))),
+    ]);
+  }
+
   Widget _setup() {
     final phases = blocks(plan, dose);
     final minutes = plan == Protocol.steady;
     final work = phases[1].seconds;
     final total = phases.fold<int>(0, (a, b) => a + b.seconds);
     return _card([
+      Wrap(spacing: 8, children: [
+        for (final mode in Sport.values) ChoiceChip(label: Text(_sport(mode)), selected: sport == mode,
+            onSelected: (selected) {
+              if (!selected) return;
+              setState(() {
+                sport = mode;
+                manualDose = null;
+                if (indoor) {
+                  plan = Protocol.steady;
+                  level = 0;
+                }
+              });
+            }),
+      ]),
+      if (indoor) ...[
+        _title(_p('Controlul greutății · pedalat constant', 'Weight management · steady cycling')),
+        Text(_p('Alege Zona 2. Reglează manual rezistența. Începe și termină cu pedalat ușor.',
+            'Choose Zone 2. Adjust resistance manually. Start and finish with easy pedalling.')),
+        Row(children: [
+          Expanded(child: Text(_p('Treaptă de efort · opțional', 'Work resistance · optional'))),
+          IconButton(onPressed: resistance == null ? null : () => setState(() {
+            resistance = resistance == 1 ? null : resistance! - 1;
+          }), icon: const Icon(Icons.remove)),
+          Text(resistance?.toString() ?? '—'),
+          IconButton(onPressed: resistance == 100 ? null : () => setState(() {
+            resistance = (resistance ?? 0) + 1;
+          }), icon: const Icon(Icons.add)),
+        ]),
+      ],
       _title(_p('Program', 'Programme')),
       Wrap(spacing: 6, children: [
         for (final p in Protocol.values) ChoiceChip(label: Text(_name(p)), selected: p == plan,
@@ -255,8 +377,9 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       Text(_p('Țintă de efort', 'Work target') + ' · ' + (minutes ? '60–70%' : plan == Protocol.four ? '85–95%' : '75–85%') + ' HRmax'),
       if (!minutes) Text(_p('Pauzele se pot prelungi cu 30–90 s în funcție de puls. Nu forța atingerea țintei la intervale scurte.',
           'Recovery may extend by 30–90 s based on pulse. Do not chase the target in short intervals.')),
-      if (plan == Protocol.progressive) Text(_p('Propunerea ține cont de ultimele două sesiuni progresive și de starea de azi.',
-          'Suggested rounds use your last two progressive sessions and today’s check-in.')),
+      if (minutes) Text(_p('Pentru rezistență și controlul greutății, alege un ritm la care poți conversa. Urmărește minutele acumulate săptămânal.',
+          'For endurance and weight management, choose a conversational pace. Track weekly minutes.')),
+      _suggestion(),
       if (tired) Text(_p('Verifică starea de azi. Evită efortul intens.', 'Review today’s check-in. Avoid hard efforts.')),
       Text(_p('Alege un efort potrivit pregătirii tale. Oprește-te dacă apar simptome. Ține ecranul deschis.',
           'Choose an effort suited to your fitness. Stop if symptoms occur. Keep this screen open.')),
@@ -265,11 +388,13 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   Widget _live(AerobicSession s) => _card([
     _title('${_name(plan)} · ${_stage(s.phase.stage)} ${s.phase.round == 0 ? "" : s.phase.round}'),
+    if (indoor && s.phase.stage == Stage.work && s.resistance != null)
+      Text(_p('Rezistență planificată', 'Planned resistance') + ' · ${s.resistance}'),
     Text(_time(s.remaining), textAlign: TextAlign.center, style: Theme.of(context).textTheme.displayMedium),
     LinearProgressIndicator(value: s.elapsed / (s.phase.seconds + s.extra)),
     if (s.extra > 0) Text('+ ${s.extra} s · ${_stage(Stage.recover)}'),
     if (!s.incompatible) Text('${_p("Țintă", "Target")} · ${s.low}–${s.high} bpm'),
-    Text(pauseReason ?? (bpm == null ? lost : _cue(s.cue(bpm!))), style: Theme.of(context).textTheme.titleLarge),
+    Text(pauseReason ?? (bpm == null ? lost : _guidance(s, s.cue(bpm!))), style: Theme.of(context).textTheme.titleLarge),
   ]);
 
   @override
@@ -302,6 +427,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
             Text('HRmax ${max ?? "—"}   ·   ${_p("Prag", "Ceiling")} ${limit ?? "—"}'),
             if (warning != null) Text(warning),
           ]),
+          if (s == null && latest != null) _card([_title(_p('Ultima sesiune', 'Latest session')), _summary(latest!)]),
           if (s != null) _live(s) else _setup(),
           if (!running) FilledButton(onPressed: warning == null ? _start : null,
             child: Text(s == null ? _p('Începe', 'Start') : _p('Reia', 'Resume'))),
@@ -332,9 +458,17 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       final age = now.difference(r.at);
       return age >= Duration(days: start) && age < Duration(days: end);
     }).fold<int>(0, (a, r) => a + r.seconds) ~/ 60;
+    final weekly = logs.where((r) => r.cardio?.sport == sport && !r.at.isAfter(now) &&
+        now.difference(r.at) < const Duration(days: 7));
+    final zoneTwo = weekly.fold<int>(0, (total, r) => total + r.zones[2]);
     final tests = logs.where((r) => r.score != null).toList();
     String number(double value) => value.toStringAsFixed(1);
     return _card([
+      _title('${_sport(sport)} · ${_p("ultimele 7 zile", "last 7 days")}'),
+      Text('${weekly.length} ${_p("sesiuni", "sessions")} · Z2 ${_time(zoneTwo)}'),
+      if (logs.any((r) => r.cardio != null))
+        OutlinedButton.icon(onPressed: _export, icon: const Icon(Icons.share_outlined),
+            label: Text(_p('Export cardio · JSON', 'Export cardio · JSON'))),
       _title(_p('Progres · minute înregistrate', 'Progress · recorded minutes')),
       Text(_p('Ultimele 7 zile', 'Last 7 days') + ' · ${minutes(0,7)} vs ${minutes(7,14)}'),
       Text(_p('Ultimele 30 de zile', 'Last 30 days') + ' · ${minutes(0,30)} vs ${minutes(30,60)}'),
@@ -346,14 +480,15 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       for (final r in logs.take(visible)) ExpansionTile(
         key: ObjectKey(r),
         title: Text(r.score == null ? _name(Protocol.values.byName(r.name)) : 'Rockport ≈ ${number(r.score!)} mL/kg/min'),
-        subtitle: Text(MaterialLocalizations.of(context).formatShortDate(r.at)),
+        subtitle: Text('${r.cardio == null ? "" : "${_sport(r.cardio!.sport)} · "}${MaterialLocalizations.of(context).formatShortDate(r.at)}'),
         children: [
+          if (r.cardio != null) _summary(r),
           if (r.score == null) ...[
             Text('${_time(r.seconds)} · ${r.rounds} ${_p("runde", "rounds")}'),
             Wrap(spacing: 12, children: [for (var i = 0; i < 6; i++) Text('Z$i  ${_time(r.zones[i])}')]),
-            Text(_p('Scădere puls la 60 / 120 s', 'Pulse drop at 60 / 120 s') + ' · ${r.first ?? "—"} / ${r.second ?? "—"} bpm'),
+            if (r.cardio == null) Text(_p('Scădere puls la 60 / 120 s', 'Pulse drop at 60 / 120 s') + ' · ${r.first ?? "—"} / ${r.second ?? "—"} bpm'),
           ],
-          TextButton(onPressed: () => setState(() => fit.removeAerobicLog(r)), child: Text(_p('Șterge', 'Delete'))),
+          TextButton(onPressed: () => setState(() { fit.removeAerobicLog(r); if (identical(latest, r)) latest = null; }), child: Text(_p('Șterge', 'Delete'))),
         ],
       ),
       if (logs.length > visible) TextButton(

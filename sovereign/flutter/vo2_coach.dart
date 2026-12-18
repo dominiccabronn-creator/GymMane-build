@@ -41,8 +41,79 @@ double? rockport({required int age, required double kg, required String sex,
   return value > 0 && value < 100 ? value : null;
 }
 
+enum Sport { run, bike, indoorBike }
+
+class CardioReport {
+  const CardioReport(this.sport, this.maxHr, this.resting, this.ceiling,
+      this.work, this.inTarget, this.above, this.average, this.peak,
+      this.recovery, this.extension, this.interrupted, this.rpe, {this.resistance});
+  final Sport sport;
+  final int maxHr, work, inTarget, above, average, peak, recovery, extension;
+  final int? resting, ceiling, rpe, resistance;
+  final bool interrupted;
+
+  Map<String, Object?> json() => {
+    if (resistance != null) 'resistanceLevel': resistance,
+    'sport': sport.name, 'hrMax': maxHr, 'restingBpm': resting, 'ceiling': ceiling,
+    'workSec': work, 'targetSec': inTarget, 'aboveSec': above, 'workAvgBpm': average,
+    'workPeakBpm': peak, 'recoverySec': recovery, 'extraSec': extension,
+    'interrupted': interrupted, 'rpe': rpe,
+  };
+
+  static CardioReport? decode(Object? data, int seconds) {
+    if (data is! Map) return null;
+    final sport = Sport.values.where((e) => e.name == data['sport']).firstOrNull;
+    bool valid(String key, int min, int max, {bool optional = false}) {
+      final v = data[key];
+      return (optional && v == null) || (v is int && v >= min && v <= max);
+    }
+    if (sport == null || !valid('hrMax',100,250) || !valid('restingBpm',20,250,optional:true) ||
+        !valid('ceiling',80,250,optional:true) || !valid('rpe',1,10,optional:true) ||
+        !valid('workSec',1,3600) || !valid('workAvgBpm',20,250) ||
+        !valid('workPeakBpm',data['workAvgBpm'],250) || data['interrupted'] is! bool ||
+        !valid('targetSec',0,data['workSec']) || !valid('aboveSec',0,data['workSec']-data['targetSec']) ||
+        !valid('recoverySec',0,3600) || !valid('extraSec',0,data['recoverySec']) ||
+        data['workSec'] + data['recoverySec'] + 900 != seconds) return null;
+    return CardioReport(sport, data['hrMax'], data['restingBpm'], data['ceiling'],
+        data['workSec'], data['targetSec'], data['aboveSec'], data['workAvgBpm'],
+        data['workPeakBpm'], data['recoverySec'], data['extraSec'], data['interrupted'], data['rpe'],
+        resistance: sport == Sport.indoorBike && valid('resistanceLevel', 1, 100)
+            ? data['resistanceLevel'] as int : null);
+  }
+}
+
+enum Advice { baseline, repeat, easy, longer, anotherRound, fixed }
+
+/// A voluntary, conservative trial after two comparable completed sessions.
+Advice cardioAdvice(Iterable<AerobicLog> history, Sport sport, Protocol plan,
+    int dose, int? maxHr, int? ceiling, bool cautious, DateTime now, {int? resistance}) {
+  if (cautious) return Advice.easy;
+  final recent = history.where((r) => r.cardio?.sport == sport && r.name == plan.name &&
+      !r.at.isAfter(now) && now.difference(r.at) <= const Duration(days: 42)).take(2).toList();
+  if (recent.isEmpty || maxHr == null) return Advice.baseline;
+  for (final r in recent) {
+    final c = r.cardio!;
+    if (sport == Sport.indoorBike && c.resistance != resistance) return Advice.baseline;
+    if (c.maxHr != maxHr || c.ceiling != ceiling ||
+        (plan == Protocol.steady ? c.work != dose * 60 : r.rounds != dose)) return Advice.baseline;
+    if (c.interrupted || c.extension > 0 || c.above * 10 > c.work ||
+        (c.rpe ?? 0) >= 9) return Advice.easy;
+    if (c.rpe == null || c.rpe! > (plan == Protocol.steady ? 5 : 8) ||
+        r.first == null || r.first! <= 0) return Advice.repeat;
+    if ((plan == Protocol.steady || plan == Protocol.four) &&
+        c.inTarget * 10 < c.work * 7) return Advice.repeat;
+  }
+  if (recent.length < 2 || recent.first.at.difference(recent.last.at) < const Duration(hours: 12)) {
+    return Advice.baseline;
+  }
+  if (plan == Protocol.four) return Advice.fixed;
+  if (plan == Protocol.steady) return dose <= 55 ? Advice.longer : Advice.repeat;
+  return dose < (plan == Protocol.progressive ? 8 : 16) ? Advice.anotherRound : Advice.repeat;
+}
+
 class AerobicLog {
-  AerobicLog(this.at, this.name, this.zones, {this.first, this.second, this.score, this.rounds = 0});
+  AerobicLog(this.at, this.name, this.zones, {this.cardio, this.first, this.second, this.score, this.rounds = 0});
+  final CardioReport? cardio;
   final DateTime at;
   final String name;
   final List<int> zones;
@@ -51,6 +122,7 @@ class AerobicLog {
   final int rounds;
   int get seconds => zones.fold(0, (a, b) => a + b);
   Map<String, Object?> json() => {
+    if (cardio != null) 'cardio': cardio!.json(),
     'at': at.millisecondsSinceEpoch, 'name': name, 'zones': zones,
     'first': first, 'second': second, 'score': score, 'rounds': rounds,
   };
@@ -72,6 +144,7 @@ class AerobicLog {
       }
       result.add(AerobicLog(DateTime.fromMillisecondsSinceEpoch(at), name as String,
           List<int>.from(z), first: m['first'] as int?, second: m['second'] as int?,
+          cardio: name == 'rockport' ? null : CardioReport.decode(m['cardio'], List<int>.from(z).reduce((a,b) => a+b)),
           score: (v as num?)?.toDouble(), rounds: n));
     }
     return result..sort((a, b) => b.at.compareTo(a.at));
@@ -87,8 +160,12 @@ int nextDose(Iterable<AerobicLog> history, int base, bool tired) {
 }
 
 class AerobicSession {
-  AerobicSession(this.plan, int dose, this.maxHr, this.ceiling, this.resting)
+  AerobicSession(this.plan, int dose, this.maxHr, this.ceiling, this.resting, {this.sport, this.resistance})
       : phases = blocks(plan, dose);
+  final Sport? sport;
+  final int? resistance;
+  int work = 0, target = 0, above = 0, totalBpm = 0, peak = 0, recovery = 0, extension = 0;
+  bool interrupted = false;
   final Protocol plan;
   final int maxHr;
   final int? ceiling, resting;
@@ -119,6 +196,7 @@ class AerobicSession {
   }
 
   void interrupt() {
+    interrupted = true;
     if (!done && phase.stage == Stage.cool) recoveryInterrupted = true;
   }
 
@@ -126,6 +204,16 @@ class AerobicSession {
   void tick(int bpm) {
     if (done) return;
     zones[HeartZones.zone(bpm, maxHr)]++;
+    if (phase.stage == Stage.work) {
+      work++;
+      totalBpm += bpm;
+      peak = math.max(peak, bpm);
+      if (bpm >= low && bpm <= high) target++;
+      if (bpm > high) above++;
+    } else if (phase.stage == Stage.recover) {
+      recovery++;
+      if (elapsed >= phase.seconds) extension++;
+    }
     elapsed++;
     if (phase.stage == Stage.cool && !recoveryInterrupted && endPulse != null) {
       if (elapsed == 60) first = endPulse! - bpm;
@@ -141,6 +229,9 @@ class AerobicSession {
     elapsed = extra = 0;
   }
 
-  AerobicLog report(DateTime now) => AerobicLog(now, plan.name, List.of(zones),
+  AerobicLog report(DateTime now, {int? rpe}) => AerobicLog(now, plan.name, List.of(zones),
+      cardio: sport == null || work == 0 ? null : CardioReport(sport!, maxHr, resting, ceiling,
+          work, target, above, (totalBpm / work).round(), peak, recovery, extension, interrupted, rpe,
+          resistance: sport == Sport.indoorBike ? resistance : null),
       first: first, second: second, rounds: phases.where((p) => p.stage == Stage.work).length);
 }

@@ -76,6 +76,60 @@ void main() {
     expect(nextDose(logs, 2, true), 1);
   });
 
+  test('work metrics survive restore and suggestions stay specific to a sport', () {
+    final now = DateTime(2026, 12, 18);
+    AerobicLog run(int days, {bool pause = false}) {
+      final s = AerobicSession(Protocol.steady, 15, 200, null, 60, sport: Sport.run);
+      if (pause) s.interrupt();
+      while (!s.done) {
+        s.tick(s.phase.stage == Stage.work ? 130 : 110);
+      }
+      return s.report(now.subtract(Duration(days: days)), rpe: 4);
+    }
+    final logs = AerobicLog.decode([run(3).json(), run(1).json()]);
+    expect(logs.first.cardio!.inTarget, 900);
+    expect(logs.first.cardio!.average, 130);
+    expect(logs.first.first, 20);
+    Advice evaluate(List<AerobicLog> rows, Sport sport) =>
+        cardioAdvice(rows, sport, Protocol.steady, 15, 200, null, false, now);
+    expect(evaluate(logs, Sport.run), Advice.longer);
+    expect(evaluate(logs, Sport.bike), Advice.baseline);
+    expect(evaluate([run(0, pause: true), ...logs], Sport.run), Advice.easy);
+    expect(AerobicLog.decode([{...logs.first.json(), 'cardio': {}}]).single.cardio, isNull);
+  });
+
+  test('extra recovery holds back interval progression', () {
+    final s = AerobicSession(Protocol.thirty, 2, 200, null, 60, sport: Sport.bike);
+    while (!s.done) {
+      s.tick(s.phase.stage == Stage.cool ? 110 : 150);
+    }
+    final now = DateTime(2026);
+    final log = AerobicLog.decode([s.report(now, rpe: 6).json()]).single;
+    expect(log.cardio!.extension, 90);
+    expect(log.cardio!.recovery, 120);
+    expect(cardioAdvice([log], Sport.bike, Protocol.thirty, 2, 200, null, false, now), Advice.easy);
+  });
+
+  test('indoor cycling reports and progression are specific to the bike setting', () {
+    final now = DateTime(2026, 12, 18);
+    final s = AerobicSession(Protocol.steady, 15, 200, null, 60,
+        sport: Sport.indoorBike, resistance: 3);
+    while (!s.done) {
+      s.tick(s.phase.stage == Stage.work ? 130 : 110);
+    }
+    final logs = AerobicLog.decode([
+      for (final days in [1, 3]) s.report(now.subtract(Duration(days: days)), rpe: 4).json(),
+    ]);
+    expect(logs.first.seconds, 1800);
+    expect(logs.first.cardio!.resistance, 3);
+    expect(logs.first.cardio!.sport, Sport.indoorBike);
+    Advice advice(Sport sport, int? resistance) => cardioAdvice(
+        logs, sport, Protocol.steady, 15, 200, null, false, now, resistance: resistance);
+    expect(advice(Sport.bike, null), Advice.baseline);
+    expect(advice(Sport.indoorBike, 4), Advice.baseline);
+    expect(advice(Sport.indoorBike, 3), Advice.longer);
+  });
+
   testWidgets('Polar disconnect suspends a session until manual resume', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
