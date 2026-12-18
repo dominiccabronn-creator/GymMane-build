@@ -69,6 +69,15 @@ edit(state, "  final List<DailyReadiness> _dailyReadiness = [];",
     notifyListeners();
   }
 
+  bool rateAerobicLog(AerobicLog original, AerobicLog updated) {
+    final index = _aerobicLogs.indexOf(original);
+    if (index < 0) return false;
+    _aerobicLogs[index] = updated;
+    persistNow();
+    notifyListeners();
+    return true;
+  }
+
   void removeAerobicLog(AerobicLog entry) {
     if (!_aerobicLogs.remove(entry)) return;
     persistNow();

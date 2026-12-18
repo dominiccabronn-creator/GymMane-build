@@ -14,7 +14,7 @@ All sessions include ten minutes of warm-up and five minutes of cool-down. Targe
 | Zone 2 | 10–60 minutes | None | 60% to below 70% |
 | Progressive | 90 seconds | 90 seconds | 75–85% |
 
-The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4 schedule. The other presets, recovery rules and round suggestions are software heuristics. For the progressive programme, the app suggests one round above the lower of the last two completed counts, bounded by the chosen starting level and eight suggested rounds. Users can change the count. The current daily readiness check can restrict hard sessions. Short intervals do not prompt an increase based on low pulse.
+The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4 schedule. The other presets, recovery rules and round suggestions are software heuristics. Choose running or cycling in Coach. Opt into a five-minute extension for steady sessions or one additional round for adjustable intervals. The suggestion compares the two latest sessions in the same sport and protocol within 42 days, at least 12 hours apart, with matching dose and HR limits. It checks perceived effort, interruptions, time above target, extended recovery and the pulse drop at 60 seconds. Steady efforts also require at least 70% of work time in target. These are conservative software heuristics. The 4 × 4 structure stays fixed. The current daily readiness check can restrict hard sessions. Short intervals do not prompt an increase based on low pulse.
 
 Recovery uses the upper end of zone 2, lowered to the midpoint between resting pulse and HRmax when that is lower. The app adds up to three 30-second extensions, then waits for recovery and manual resume. Loss of signal, a personal ceiling alert or a background transition pauses the session. The Android voice option requires an installed offline voice in the current Sovereign language. The screen remains the primary guide.
 
@@ -23,6 +23,8 @@ Recovery uses the upper end of zone 2, lowered to the midpoint between resting p
 Completed sessions contribute zone seconds and active cool-down heart rate drops at 60 and 120 seconds relative to the final work pulse. Interrupting cool-down suppresses remaining recovery measurements. Z0 covers readings below 50%. The 7-day and 30-day totals compare consecutive rolling periods. Stopping early discards the Coach report. Reports use the existing app persistence and backup path under vo2Coach, capped at 365 entries including walk tests. Delete individual records in the history. Existing Polar recordings are separate.
 
 The optional [Rockport field test](https://pubmed.ncbi.nlm.nih.gov/3600239/) uses the [relative equation](https://my.usiouxfalls.edu/ICS/icsfs/Rockport_Test.pdf). Confirm the profile and manually enter a measured, level, one-mile brisk walk time and finishing heart rate. The calculator limits use to ages 30–69. It stores the estimate and date, not the input form. A change in the estimate can reflect test conditions. Ordinary training sessions never generate a VO₂max value.
+
+The last seven days show minutes in zone 2 for the selected activity. The JSON export contains all labelled running and cycling reports, including configured HR limits, resting pulse when available and optional RPE. Older unlabelled entries remain in overall totals. For weight management the coach highlights consistent aerobic activity at a conversational pace. See [CDC guidance](https://www.cdc.gov/healthy-weight-growth/physical-activity/index.html).
 
 ## Android review
 
