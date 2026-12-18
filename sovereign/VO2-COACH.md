@@ -14,9 +14,13 @@ All sessions include ten minutes of warm-up and five minutes of cool-down. Targe
 | Zone 2 | 10–60 minutes | None | 60% to below 70% |
 | Progressive | 90 seconds | 90 seconds | 75–85% |
 
-The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4 schedule. The other presets, recovery rules and round suggestions are software heuristics. Choose running or cycling in Coach. Opt into a five-minute extension for steady sessions or one additional round for adjustable intervals. The suggestion compares the two latest sessions in the same sport and protocol within 42 days, at least 12 hours apart, with matching dose and HR limits. It checks perceived effort, interruptions, time above target, extended recovery and the pulse drop at 60 seconds. Steady efforts also require at least 70% of work time in target. These are conservative software heuristics. The 4 × 4 structure stays fixed. The current daily readiness check can restrict hard sessions. Short intervals do not prompt an increase based on low pulse.
+The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4 schedule. The other presets, recovery rules and round suggestions are software heuristics. Choose running, cycling or indoor magnetic cycling in Coach. Opt into a five-minute extension for steady sessions or one additional round for adjustable intervals. The suggestion compares the two latest sessions in the same sport and protocol within 42 days, at least 12 hours apart, with matching dose and HR limits. It checks perceived effort, interruptions, time above target, extended recovery and the pulse drop at 60 seconds. Steady efforts also require at least 70% of work time in target. These are conservative software heuristics. The 4 × 4 structure stays fixed. The current daily readiness check can restrict hard sessions. Short intervals do not prompt an increase based on low pulse.
 
 Recovery uses the upper end of zone 2, lowered to the midpoint between resting pulse and HRmax when that is lower. The app adds up to three 30-second extensions, then waits for recovery and manual resume. Loss of signal, a personal ceiling alert or a background transition pauses the session. The Android voice option requires an installed offline voice in the current Sovereign language. The screen remains the primary guide.
+
+## Indoor magnetic bike
+
+Selecting the indoor bike opens a 30-minute steady session with 10 minutes of easy warm-up, 15 minutes of work and 5 minutes of easy cool-down. Adjust duration to suit your fitness. Set the optional resistance number to match the bike dial. The rider adjusts the dial manually. The report stores the planned level, and the coach compares sessions with matching settings. The weekly zone time is separate from outdoor cycling.
 
 ## Data
 
