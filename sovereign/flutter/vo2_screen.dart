@@ -11,13 +11,14 @@ import '../services/heart_zones.dart';
 import '../services/vo2_coach.dart';
 import '../services/screen_awake.dart';
 import '../state/fit_state.dart';
+import '../widgets/sovereign_ui.dart';
 
 String _p(String ro, String en) => SovereignLocale.pick(ro, en);
 String get vo2CoachTitle => _p('Antrenor VO₂max', 'VO₂max Coach');
 String _sport(Sport sport) => switch (sport) {
   Sport.run => _p('Alergare', 'Running'),
   Sport.bike => _p('Bicicletă', 'Cycling'),
-  Sport.indoorBike => _p('Bicicletă magnetică', 'Indoor magnetic bike'),
+  Sport.indoorBike => _p('Bicicletă fitness', 'Indoor bike'),
 };
 String _time(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 String _name(Protocol p) => switch (p) {
@@ -50,25 +51,54 @@ class Vo2Screen extends StatefulWidget {
 
 class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   static const channel = MethodChannel('gymmane/sovereign-heart');
-  Timer? timer;
-  final clock = Stopwatch()..start();
+  late Timer timer;
   int last = 0, generation = 0;
   int? waitingFor;
   bool polling = false, foreground = true, voice = false, preparing = false;
+  String? sensorState;
+  bool reconnecting = false;
   int? bpm, maximum, ceiling;
   Sport sport = Sport.run;
   int? resistance;
   bool get indoor => sport == Sport.indoorBike;
 
+  String _position(AerobicSession s, int pulse) {
+    if (pulse > s.high) return _p('Peste țintă', 'Above target');
+    if (pulse < s.low) return _p('Sub țintă', 'Below target');
+    return _p('În țintă', 'On target');
+  }
+
+  void _announce(AerobicSession s, int pulse, Cue cue) {
+    final label = s.plan == Protocol.steady && s.phase.stage == Stage.work
+        ? _position(s, pulse) : _stage(s.phase.stage);
+    _say('$label. ${_guidance(s, cue)}');
+    lastCue = cue;
+    lastSpeech = timer.tick;
+  }
+
   String _guidance(AerobicSession s, Cue cue) {
+    if (s.plan == Protocol.steady && s.phase.stage == Stage.work) {
+      return switch (cue) {
+        Cue.ease => switch (sport) {
+          Sport.run => _p('Încetinește sau treci la mers.', 'Slow down or walk.'),
+          Sport.indoorBike => _p('Redu rezistența și pedalează mai ușor.', 'Turn down resistance and pedal more easily.'),
+          Sport.bike => _p('Treci într-o treaptă mai ușoară.', 'Shift to an easier gear.'),
+        },
+        Cue.build => sport == Sport.run
+            ? _p('Dacă poți vorbi ușor, accelerează puțin.', 'If talking feels easy, pick up the pace slightly.')
+            : _p('Dacă poți vorbi ușor, pedalează puțin mai repede.', 'If talking feels easy, pedal a little faster.'),
+        Cue.hold => sport == Sport.run
+            ? _p('Menține ritmul. Ar trebui să poți conversa.', 'Hold your pace. You should be able to talk.')
+            : _p('Pedalează constant, la un ritm la care poți conversa.', 'Pedal steadily at a conversational pace.'),
+        _ => _p('Păstrează efortul ușor. Lasă pulsul să se stabilizeze.', 'Keep it easy. Let your heart rate settle.'),
+      };
+    }
     if (!indoor || cue == Cue.extend) return _cue(cue);
     if (cue == Cue.ease) return _p('Redu rezistența și încetinește.', 'Reduce resistance and slow down.');
     if (s.phase.stage != Stage.work) {
       return _p('Pedalează ușor, cu rezistență mică.', 'Pedal easily with low resistance.');
     }
-    if (s.plan != Protocol.steady) return _cue(cue);
-    return _p('Pedalează constant, la un ritm la care poți conversa.',
-        'Pedal steadily at a conversational pace.');
+    return _cue(cue);
   }
 
   AerobicLog? latest;
@@ -76,10 +106,10 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   int level = 0, visible = 10;
   int? manualDose;
   AerobicSession? session;
-  String? pauseReason;
+  bool paused = false;
   Cue? lastCue;
   int lastSpeech = -30;
-  bool get running => session != null && pauseReason == null;
+  bool get running => session != null && !paused;
   bool get tired => fit.readinessFor(DateTime.now())?.cautious ?? false;
   bool get symptoms => fit.readinessFor(DateTime.now())?.symptoms ?? false;
   int get dose => manualDose ?? switch (plan) {
@@ -112,7 +142,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    timer?.cancel();
+    timer.cancel();
     if (running) _releaseScreen();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_native('closeCoach'));
@@ -138,7 +168,11 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() { voice = ok; preparing = false; });
     if (!ok) _notice(_p('Instalează o voce offline în limba selectată.', 'Install an offline voice for this language.'));
-    if (ok) _say(_p('Ghidare activă.', 'Voice guidance on.'));
+    if (ok && running && bpm != null) {
+      _announce(session!, bpm!, session!.cue(bpm!, cautious: tired));
+    } else if (ok) {
+      _say(_p('Ghidare activă.', 'Voice guidance on.'));
+    }
   }
 
   void _notice(String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -159,12 +193,26 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   void _pause(String reason) {
     _releaseScreen();
     session?.interrupt();
-    pauseReason = reason;
+    paused = true;
     _say(reason);
   }
 
   String get lost => _p('Semnal absent. Redu ritmul.', 'Signal lost. Slow down.');
   String get alert => _p('Prag personal atins. Redu intensitatea.', 'Personal ceiling reached. Ease off.');
+  String get settingsChanged => _p('Setările s-au schimbat. Oprește și începe o sesiune nouă.',
+      'Settings changed. Stop and start a new session.');
+
+  Future<void> _reconnect() async {
+    setState(() => reconnecting = true);
+    final ok = await _native('reconnectCoach');
+    if (!mounted) return;
+    setState(() => reconnecting = false);
+    if (!ok) {
+      _notice(_p('Verifică Bluetooth și permisiunea pentru dispozitive din apropiere.',
+          'Check Bluetooth and Nearby Devices permission.'));
+    }
+    await _poll();
+  }
 
   Future<void> _poll() async {
     if (polling || !foreground) return;
@@ -180,16 +228,20 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     }
     if (!mounted || token != generation || !foreground) return;
     final pulse = data?['bpm'], max = data?['hrMax'], limit = data?['ceiling'];
-    bpm = data?['state'] == 'connected' && pulse is int && pulse >= 20 && pulse <= 250 ? pulse : null;
+    sensorState = data?['state']?.toString();
+    final age = data?['sampleAgeMs'];
+    // Older bridges already expire HR at five seconds. For live coaching
+    // tolerate a missed 1 Hz update, but don't coach on a frozen display.
+    final fresh = age == null || (age is int && age >= 0 && age <= 2500);
+    bpm = sensorState == 'connected' && fresh && pulse is int && pulse >= 20 && pulse <= 250 ? pulse : null;
     maximum = max is int && max >= 100 && max <= 250 ? max : null;
     ceiling = limit is int && limit > 0 ? limit : null;
     final s = session;
     if (s != null && running) {
-      final now = clock.elapsed.inSeconds;
-      if (bpm == null || maximum != s.maxHr || ceiling != s.ceiling || now - last > 2) {
-        _pause(lost);
-      } else if (ceiling != null && bpm! >= ceiling!) {
-        _pause(alert);
+      final now = timer.tick;
+      final warning = _warning();
+      if (warning != null || now - last > 2) {
+        _pause(warning ?? lost);
       } else {
         final before = s.index, extra = s.extra;
         final threshold = s.recoveryLimit;
@@ -211,11 +263,11 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
           waitingFor = threshold;
           _pause(_p('Mai ai nevoie de recuperare. Reia manual când ești pregătit.', 'More recovery needed. Resume manually when ready.'));
         } else {
-          final cue = s.cue(bpm!);
-          if (before != s.index || (cue != lastCue && (cue == Cue.ease || now - lastSpeech >= 12))) {
-            _say('${_stage(s.phase.stage)}. ${_guidance(s, cue)}');
-            lastCue = cue;
-            lastSpeech = now;
+          final cue = s.cue(bpm!, cautious: tired);
+          // Don't leave the runner following an increase cue once back on target.
+          final urgent = cue == Cue.ease || (lastCue == Cue.build && cue == Cue.hold);
+          if (before != s.index || (cue != lastCue && (urgent || now - lastSpeech >= 12))) {
+            _announce(s, bpm!, cue);
           }
         }
       }
@@ -224,24 +276,25 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _start() {
+    if (!foreground || _warning() != null) return;
     unawaited(ScreenAwake.keepOn(true));
     final s = session ?? AerobicSession(plan, dose, maximum!, ceiling, fit.readinessFor(DateTime.now())?.restingBpm,
         sport: sport, resistance: indoor ? resistance : null);
     setState(() {
       session = s;
       waitingFor = null;
-      last = clock.elapsed.inSeconds;
-      lastSpeech = last;
-      lastCue = s.cue(bpm!);
-      pauseReason = null;
+      timer.cancel();
+      timer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_poll()));
+      last = 0;
+      paused = false;
     });
-    _say('${_stage(s.phase.stage)}. ${_guidance(s, lastCue!)}');
+    _announce(s, bpm!, s.cue(bpm!, cautious: tired));
   }
 
   void _stop() {
     _releaseScreen();
     unawaited(_native('silenceCoach'));
-    setState(() { session = null; pauseReason = null; waitingFor = null; });
+    setState(() { session = null; paused = false; waitingFor = null; });
   }
 
   Widget _card(List<Widget> children) => Card(child: Padding(
@@ -321,6 +374,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   Widget _setup() {
     final phases = blocks(plan, dose);
     final minutes = plan == Protocol.steady;
+    final target = maximum == null ? null : workTarget(plan, maximum!, ceiling);
     final work = phases[1].seconds;
     final total = phases.fold<int>(0, (a, b) => a + b.seconds);
     return _card([
@@ -339,9 +393,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
             }),
       ]),
       if (indoor) ...[
-        _title(_p('Controlul greutății · pedalat constant', 'Weight management · steady cycling')),
-        Text(_p('Alege Zona 2. Reglează manual rezistența. Începe și termină cu pedalat ușor.',
-            'Choose Zone 2. Adjust resistance manually. Start and finish with easy pedalling.')),
+        Text(_p('Reglează manual rezistența. Treapta se salvează în raport.',
+            'Adjust resistance manually. The planned level is saved in your report.')),
         Row(children: [
           Expanded(child: Text(_p('Treaptă de efort · opțional', 'Work resistance · optional'))),
           IconButton(onPressed: resistance == null ? null : () => setState(() {
@@ -374,11 +427,19 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       _title('${_time(total)} · ${minutes ? _name(plan) : "$dose × ${_time(work)}"}'),
       Text(_p('10 min încălzire · 5 min revenire', '10 min warm-up · 5 min cool-down')),
       if (phases.length > 3) Text(_p('Pauză activă', 'Active recovery') + ' · ' + _time(phases[2].seconds)),
-      Text(_p('Țintă de efort', 'Work target') + ' · ' + (minutes ? '60–70%' : plan == Protocol.four ? '85–95%' : '75–85%') + ' HRmax'),
+      if (target != null && target.high >= target.low)
+        _title('${_p("Țintă de efort", "Work target")} · ${target.low}–${target.high} bpm'),
+      Text(minutes
+          ? _p('Zona 2 începe la 60% din HRmax și se termină înainte de 70%.',
+              'Zone 2 starts at 60% of HRmax and ends just below 70%.')
+          : '${plan == Protocol.four ? "85–95%" : "75–85%"} HRmax'),
+      if (target != null && target.high >= target.low && target.high < workTarget(plan, maximum!, null).high)
+        Text(_p('Interval redus pentru a rămâne sub pragul personal.',
+            'Target reduced to stay below your personal ceiling.')),
       if (!minutes) Text(_p('Pauzele se pot prelungi cu 30–90 s în funcție de puls. Nu forța atingerea țintei la intervale scurte.',
           'Recovery may extend by 30–90 s based on pulse. Do not chase the target in short intervals.')),
-      if (minutes) Text(_p('Pentru rezistență și controlul greutății, alege un ritm la care poți conversa. Urmărește minutele acumulate săptămânal.',
-          'For endurance and weight management, choose a conversational pace. Track weekly minutes.')),
+      if (minutes) Text(_p('Alege un ritm la care poți conversa. Pentru controlul greutății contează consecvența și balanța energetică.',
+          'Choose a conversational pace. Consistency and energy balance matter for weight management.')),
       _suggestion(),
       if (tired) Text(_p('Verifică starea de azi. Evită efortul intens.', 'Review today’s check-in. Avoid hard efforts.')),
       Text(_p('Alege un efort potrivit pregătirii tale. Oprește-te dacă apar simptome. Ține ecranul deschis.',
@@ -386,16 +447,153 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     ]);
   }
 
-  Widget _live(AerobicSession s) => _card([
-    _title('${_name(plan)} · ${_stage(s.phase.stage)} ${s.phase.round == 0 ? "" : s.phase.round}'),
-    if (indoor && s.phase.stage == Stage.work && s.resistance != null)
-      Text(_p('Rezistență planificată', 'Planned resistance') + ' · ${s.resistance}'),
-    Text(_time(s.remaining), textAlign: TextAlign.center, style: Theme.of(context).textTheme.displayMedium),
-    LinearProgressIndicator(value: s.elapsed / (s.phase.seconds + s.extra)),
-    if (s.extra > 0) Text('+ ${s.extra} s · ${_stage(Stage.recover)}'),
-    if (!s.incompatible) Text('${_p("Țintă", "Target")} · ${s.low}–${s.high} bpm'),
-    Text(pauseReason ?? (bpm == null ? lost : _guidance(s, s.cue(bpm!))), style: Theme.of(context).textTheme.titleLarge),
-  ]);
+  Widget _meter(AerobicSession s, int pulse) {
+    final gc = sovereignColors(context);
+    // The middle half represents the target. Boundaries lie half a beat
+    // outside the inclusive limits, even for a single-bpm target.
+    final width = s.high - s.low + 1;
+    final x = ((pulse - s.low + 0.5) / width - 0.5).clamp(-1.0, 1.0);
+    return ExcludeSemantics(child: SizedBox(height: 22, child: Stack(
+      alignment: Alignment.center,
+      children: [
+        ClipRRect(borderRadius: BorderRadius.circular(5), child: Row(children: [
+          Expanded(child: Container(height: 9, color: gc.info.withValues(alpha: 0.5))),
+          Expanded(flex: 2, child: Container(height: 9, color: gc.sage)),
+          Expanded(child: Container(height: 9, color: gc.warn.withValues(alpha: 0.6))),
+        ])),
+        Align(alignment: Alignment(x, 0), child: Container(
+          width: 10, height: 22,
+          decoration: BoxDecoration(color: gc.text, borderRadius: BorderRadius.circular(6),
+              border: Border.all(width: 2, color: gc.bgRaised)),
+        )),
+      ],
+    )));
+  }
+
+  Widget _live(AerobicSession s, String? warning) {
+    final gc = sovereignColors(context);
+    final pulse = bpm;
+    final work = s.phase.stage == Stage.work;
+    final steady = s.plan == Protocol.steady;
+    final active = running && warning == null && pulse != null;
+    final inWork = active && work;
+    final above = active && pulse > s.high;
+    final below = inWork && pulse < s.low;
+    final color = warning != null ? gc.danger : !active ? gc.textSecondary
+        : above ? gc.warn : below || !work ? gc.info : gc.sage;
+    final status = !active ? _p('În pauză', 'Paused')
+        : work ? _position(s, pulse)
+        : above ? _p('Redu efortul', 'Ease off') : _p('Efort ușor', 'Easy effort');
+    final message = warning ?? (!active
+        ? _p('Reia când ești pregătit.', 'Resume when ready.')
+        : _guidance(s, s.cue(pulse, cautious: tired)));
+    final round = !steady && s.phase.round != 0 ? ' ${s.phase.round}/$dose' : '';
+    final canRetry = !running && sensorState == 'idle';
+    Widget metric(String label, int seconds) => Expanded(child: Column(children: [
+      Text(label, textAlign: TextAlign.center, style: TextStyle(color: gc.textSecondary)),
+      FittedBox(fit: BoxFit.scaleDown, child: Text(_time(seconds),
+          style: sovereignNumStyle(34, color: gc.text))),
+    ]));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SovereignCard(child: Column(children: [
+        Row(children: [
+          Expanded(child: Text('${_name(s.plan)} · ${_stage(s.phase.stage)}$round',
+              style: const TextStyle(fontWeight: FontWeight.w800))),
+          Icon(Icons.monitor_heart_outlined, size: 20, color: pulse == null ? gc.textSecondary : gc.sage),
+          const SizedBox(width: 6),
+          Text(_p('Puls Polar', 'Polar HR'), style: TextStyle(color: gc.textSecondary)),
+        ]),
+        const SizedBox(height: 10),
+        FittedBox(fit: BoxFit.scaleDown, child: Row(children: [
+          Text('${pulse ?? "—"}', style: sovereignNumStyle(88, weight: FontWeight.w900, color: gc.text)),
+          const SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('bpm', style: TextStyle(color: gc.textSecondary, fontSize: 17)),
+            if (pulse != null) Text('Z${HeartZones.zone(pulse, s.maxHr)}',
+                style: sovereignNumStyle(24, color: gc.text)),
+          ]),
+        ])),
+        if (inWork) ...[
+          _meter(s, pulse),
+          const SizedBox(height: 6),
+          Text('${_p("Țintă", "Target")} · ${s.low}–${s.high} bpm',
+              style: sovereignNumStyle(18, color: gc.text)),
+        ],
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          width: double.infinity,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(16)),
+          child: Column(children: [
+            Text(status, textAlign: TextAlign.center,
+                style: TextStyle(color: color, fontSize: 22, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(message, textAlign: TextAlign.center,
+                style: TextStyle(color: gc.text, fontSize: 18, fontWeight: FontWeight.w600)),
+            if (canRetry)
+              OutlinedButton.icon(onPressed: reconnecting ? null : _reconnect,
+                  icon: const Icon(Icons.bluetooth_searching),
+                  label: Text(_p('Reconectează Polar', 'Reconnect Polar'))),
+          ]),
+        ),
+      ])),
+      const SizedBox(height: 12),
+      SovereignCard(child: Column(children: [
+        Row(children: [
+          metric(_p('Rămas din etapă', 'Phase time left'), s.remaining),
+          if (s.work > 0 || work) ...[
+            SizedBox(height: 42, child: VerticalDivider(color: gc.border)),
+            metric(_p('Timp în țintă', 'Time on target'), s.target),
+          ],
+        ]),
+        const SizedBox(height: 12),
+        LinearProgressIndicator(value: s.elapsed / (s.phase.seconds + s.extra),
+            minHeight: 6, borderRadius: BorderRadius.circular(4),
+            backgroundColor: gc.mutedFill, color: gc.accent),
+        if (s.extra > 0) Text('+ ${s.extra} s · ${_stage(Stage.recover)}'),
+        if (indoor && work && s.resistance != null) ...[
+          const SizedBox(height: 12),
+          Text('${_p("Rezistență planificată", "Planned resistance")} · ${s.resistance}'),
+        ],
+      ])),
+      const SizedBox(height: 14),
+      Text('HRmax ${s.maxHr}   ·   ${_p("Prag de alertă", "Ceiling")} ${s.ceiling ?? "—"}',
+          style: TextStyle(color: gc.textSecondary), textAlign: TextAlign.center),
+    ]);
+  }
+
+  String? _warning() {
+    final s = session;
+    final limit = ceiling;
+    final max = maximum;
+    final pulse = bpm;
+    if (s != null && max != null && (max != s.maxHr || limit != s.ceiling)) {
+      return settingsChanged;
+    }
+    if (pulse == null || max == null) {
+      if (s == null) {
+        return _p('Conectează Polar și salvează HRmax pe ecranul anterior.',
+            'Connect Polar and save HRmax on the previous screen.');
+      }
+      if (sensorState == 'connecting' || sensorState == 'reconnecting') {
+        return _p('Se reconectează Polar…', 'Reconnecting Polar…');
+      }
+      return lost;
+    }
+    if (limit != null && pulse >= limit) return alert;
+    if (symptoms || (tired && plan != Protocol.steady)) {
+      return _p('Verifică starea de azi înainte de a continua.', 'Review today’s check-in before continuing.');
+    }
+    final target = workTarget(plan, max, limit);
+    if (target.high < target.low) {
+      return _p('Ținta depășește pragul personal. Alege un efort mai ușor.',
+          'Target conflicts with your ceiling. Choose an easier effort.');
+    }
+    if (waitingFor != null && pulse > waitingFor!) {
+      return _p('Așteaptă până la cel mult $waitingFor bpm.', 'Wait until at or below $waitingFor bpm.');
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -403,39 +601,53 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     final limit = ceiling;
     final max = maximum;
     final pulse = bpm;
-    final blocked = symptoms || (tired && plan != Protocol.steady);
-    final conflict = max != null && limit != null &&
-        limit <= (max * (plan == Protocol.four ? .85 : plan == Protocol.steady ? .60 : .75)).ceil();
-    final changed = s != null && max != null && (max != s.maxHr || limit != s.ceiling);
-    final warning = changed ? _p('Setările s-au schimbat. Oprește și începe o sesiune nouă.', 'Settings changed. Stop and start a new session.')
-        : blocked ? _p('Verifică starea de azi înainte de a continua.', 'Review today’s check-in before continuing.')
-        : max == null || pulse == null ? _p('Conectează Polar și salvează HRmax pe ecranul anterior.', 'Connect Polar and save HRmax on the previous screen.')
-        : conflict ? _p('Ținta depășește pragul personal. Alege un efort mai ușor.', 'Target conflicts with your ceiling. Choose an easier effort.')
-        : limit != null && pulse >= limit ? alert
-        : waitingFor != null && pulse > waitingFor!
-            ? _p('Așteaptă până la cel mult $waitingFor bpm.', 'Wait until at or below $waitingFor bpm.') : null;
+    final warning = _warning();
     return PopScope(
       canPop: s == null,
       onPopInvokedWithResult: (popped, _) {
         if (!popped && running) setState(() => _pause(_p('Pauză', 'Paused')));
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(vo2CoachTitle)),
-        body: ListView(padding: const EdgeInsets.all(12), children: [
-          _card([
-            _title('Polar  ·  ${pulse ?? "—"} bpm  ${pulse != null && max != null ? "Z${HeartZones.zone(pulse, max)}" : ""}'),
-            Text('HRmax ${max ?? "—"}   ·   ${_p("Prag", "Ceiling")} ${limit ?? "—"}'),
+        appBar: AppBar(
+          title: Text(s == null ? vo2CoachTitle : _sport(sport)),
+          actions: [
+            if (s != null) IconButton(
+              tooltip: _p('Voce offline', 'Offline voice'),
+              isSelected: voice,
+              onPressed: preparing ? null : () => _toggle(!voice),
+              icon: const Icon(Icons.volume_off_outlined),
+              selectedIcon: const Icon(Icons.volume_up_rounded),
+            ),
+          ],
+        ),
+        bottomNavigationBar: s == null ? null : SafeArea(
+          minimum: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 56),
+                disabledForegroundColor: sovereignColors(context).textSecondary),
+            onPressed: running ? () => setState(() => _pause(_p('Pauză', 'Paused')))
+                : warning == null ? _start : null,
+            icon: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            label: Text(running ? _p('Pauză', 'Pause') : _p('Reia', 'Resume'),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+        ),
+        body: ListView(key: ValueKey(s != null), padding: const EdgeInsets.all(12), children: [
+          if (s != null) ...[
+            _live(s, warning),
+            if (!running)
+              TextButton(onPressed: _stop, child: Text(_p('Oprește fără salvare', 'Stop without saving'))),
+          ] else ...[
+            _card([
+              _title('Polar  ·  ${pulse ?? "—"} bpm  ${pulse != null && max != null ? "Z${HeartZones.zone(pulse, max)}" : ""}'),
+              Text('HRmax ${max ?? "—"}   ·   ${_p("Prag", "Ceiling")} ${limit ?? "—"}'),
+              if (warning != null) Text(warning),
+            ]),
+            if (latest != null) _card([_title(_p('Ultima sesiune', 'Latest session')), _summary(latest!)]),
+            _setup(),
+            SwitchListTile(title: Text(_p('Voce offline', 'Offline voice')), value: voice, onChanged: preparing ? null : _toggle),
             if (warning != null) Text(warning),
-          ]),
-          if (s == null && latest != null) _card([_title(_p('Ultima sesiune', 'Latest session')), _summary(latest!)]),
-          if (s != null) _live(s) else _setup(),
-          if (!running) FilledButton(onPressed: warning == null ? _start : null,
-            child: Text(s == null ? _p('Începe', 'Start') : _p('Reia', 'Resume'))),
-          if (running) FilledButton(onPressed: () => setState(() => _pause(_p('Pauză', 'Paused'))),
-            child: Text(_p('Pauză', 'Pause'))),
-          if (s != null) TextButton(onPressed: _stop, child: Text(_p('Oprește fără salvare', 'Stop without saving'))),
-          SwitchListTile(title: Text(_p('Voce offline', 'Offline voice')), value: voice, onChanged: preparing ? null : _toggle),
-          if (s == null) ...[
+            FilledButton(onPressed: warning == null ? _start : null, child: Text(_p('Începe', 'Start'))),
             OutlinedButton(onPressed: _walk, child: Text(_p('Test Rockport · estimare VO₂max', 'Rockport walk · VO₂max estimate'))),
             _history(),
           ],

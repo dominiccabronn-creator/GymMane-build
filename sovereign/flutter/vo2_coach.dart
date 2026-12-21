@@ -6,6 +6,19 @@ enum Protocol { four, thirty, sixty, steady, progressive }
 enum Stage { warm, work, recover, cool }
 enum Cue { ease, settle, hold, build, extend }
 
+/// Inclusive whole-bpm bounds shared by setup, live cues and the report.
+/// Z2 ends strictly before 70%. The personal alert always takes precedence.
+({int low, int high}) workTarget(Protocol plan, int maxHr, int? ceiling) {
+  final (start, end) = switch (plan) {
+    Protocol.steady => (60, 70),
+    Protocol.four => (85, 95),
+    _ => (75, 85),
+  };
+  final low = (maxHr * start + 99) ~/ 100;
+  final high = (maxHr * end - (plan == Protocol.steady ? 1 : 0)) ~/ 100;
+  return (low: low, high: math.min(high, (ceiling ?? 251) - 1));
+}
+
 typedef Block = ({Stage stage, int seconds, int round});
 
 List<Block> blocks(Protocol plan, int count) {
@@ -178,18 +191,29 @@ class AerobicSession {
   Block get phase => phases[index];
   int get remaining => phase.seconds + extra - elapsed;
   bool get hard => phase.stage == Stage.work && plan != Protocol.steady;
-  int get low => (maxHr * (!hard ? .60 : plan == Protocol.four ? .85 : .75)).ceil();
-  int get high => math.min((ceiling ?? 251) - 1,
-      !hard ? (maxHr * .70).ceil() - 1 : (maxHr * (plan == Protocol.four ? .95 : .85)).floor());
+  late final _effort = workTarget(plan, maxHr, ceiling);
+  late final _easy = workTarget(Protocol.steady, maxHr, ceiling);
+  int get low => (hard ? _effort : _easy).low;
+  int get high => (hard ? _effort : _easy).high;
   bool get incompatible => high < low;
   int get recoveryLimit => resting != null && resting! < maxHr
       ? math.min(high, (resting! + .5 * (maxHr - resting!)).round()) : high;
 
-  Cue cue(int bpm) {
+  int _belowSeconds = 0;
+
+  Cue cue(int bpm, {bool cautious = false}) {
     if ((ceiling != null && bpm >= ceiling!) || incompatible) return Cue.ease;
     if (phase.stage == Stage.recover && bpm > recoveryLimit && remaining <= 10) return Cue.extend;
     if (bpm > high) return Cue.ease;
-    if (!hard) return Cue.settle;
+    if (phase.stage != Stage.work) return Cue.settle;
+    if (plan == Protocol.steady) {
+      if (bpm >= low) return Cue.hold;
+      // Allow HR to settle after a change. Never chase a transient dip.
+      if (cautious || _belowSeconds < 20 || remaining <= 30 || bpm * 2 < maxHr) {
+        return Cue.settle;
+      }
+      return Cue.build;
+    }
     // Do not chase delayed HR in short intervals.
     if (elapsed >= 90 && bpm < low && plan == Protocol.four) return Cue.build;
     return Cue.hold;
@@ -197,6 +221,7 @@ class AerobicSession {
 
   void interrupt() {
     interrupted = true;
+    _belowSeconds = 0;
     if (!done && phase.stage == Stage.cool) recoveryInterrupted = true;
   }
 
@@ -205,6 +230,7 @@ class AerobicSession {
     if (done) return;
     zones[HeartZones.zone(bpm, maxHr)]++;
     if (phase.stage == Stage.work) {
+      _belowSeconds = bpm < low && bpm * 2 >= maxHr ? _belowSeconds + 1 : 0;
       work++;
       totalBpm += bpm;
       peak = math.max(peak, bpm);

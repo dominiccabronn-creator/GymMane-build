@@ -18,9 +18,23 @@ The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4
 
 Recovery uses the upper end of zone 2, lowered to the midpoint between resting pulse and HRmax when that is lower. The app adds up to three 30-second extensions, then waits for recovery and manual resume. Loss of signal, a personal ceiling alert or a background transition pauses the session. The Android voice option requires an installed offline voice in the current Sovereign language. The screen remains the primary guide.
 
-## Indoor magnetic bike
+## Running and indoor cycling in Zone 2
 
-Selecting the indoor bike opens a 30-minute steady session with 10 minutes of easy warm-up, 15 minutes of work and 5 minutes of easy cool-down. Adjust duration to suit your fitness. Set the optional resistance number to match the bike dial. The rider adjusts the dial manually. The report stores the planned level, and the coach compares sessions with matching settings. The weekly zone time is separate from outdoor cycling.
+On Android 12 or later, go to **Settings → General → Sovereign · Cardio & Longevity**. Put the sensor in heart-rate mode, allow Nearby Devices, scan and select your sensor. Save HRmax, then open **VO₂max Coach → Running or Indoor bike → Zone 2**. In Romanian the choices are **Antrenor VO₂max → Alergare / Bicicletă fitness → Zona 2**. Enable the offline voice before starting if you want to hear changes without watching the screen.
+
+The beginner preset lasts 30 minutes. Warm up easily for 10 minutes, do 15 minutes of steady work and cool down for 5 minutes. Only the work phase shows a target band. For example, an HRmax of 180 gives 108–125 bpm. An alert at 120 reduces this to 108–119 bpm. The large zone label still describes the current pulse as a fraction of HRmax. **Time on target** counts work seconds within the effective limits. **Phase time left** counts down the current phase.
+
+| Polar reading during work | Running | Indoor bike |
+| --- | --- | --- |
+| Below target | Let the reading settle. If talking feels easy, gently increase pace when prompted. | Keep resistance steady and try slightly faster pedalling when prompted. |
+| On target | Hold a conversational pace. | Keep pedalling steadily. |
+| Above target | Slow down or walk. | Reduce resistance and pedal more easily. |
+
+An increase cue requires 20 consecutive seconds in Zone 1. A pause resets that counter. The cue is withheld during a cautious check-in and the last 30 seconds of work. These are coaching heuristics. The coach receives heart rate only. It cannot measure running speed or cadence, control the bike or determine how much fat you burn.
+
+Adjust the optional resistance level to match the bike dial. The report stores the planned level, and the coach compares sessions with matching settings. The weekly zone time is separate from outdoor cycling and includes all phases.
+
+The coach checks the sensor once per second. It pauses on a missing pulse, a sample older than 2.5 seconds, a disconnect or a personal alert. Check sensor contact if the pulse disappears. For a disconnected sensor, tap **Reconnect Polar** to retry the last device without abandoning the session. A separate raw recording has its own automatic retry. Wait for a live reading below your alert, then tap **Resume** when ready. To discard the session, choose **Pause → Stop without saving**.
 
 ## Data
 
@@ -34,5 +48,7 @@ The last seven days show minutes in zone 2 for the selected activity. The JSON e
 
 - Exercise both languages with and without a local TTS voice. Check that alerts override phase cues.
 - Confirm that disconnect, screen lock and exceeding the ceiling pause the timer. Verify explicit resume.
+- On a stationary device, test loss of contact and a power cycle with and without raw recording. Confirm the coach drops stale readings, preserves work time, and only offers a manual retry when the connection is idle.
+- Check the running and indoor bike prompts on either side of the displayed limits, including a ceiling that cuts into Zone 2. Use synthetic values for threshold checks.
 - Complete an interval session, check recovery and zone totals, restart the app and verify restore using a disposable test profile.
 - Run flutter test test/vo2_coach_test.dart in the assembled app.

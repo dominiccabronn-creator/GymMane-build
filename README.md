@@ -31,6 +31,8 @@ Connect the sensor in the Cardio screen. Enable workout auto-start to record hea
 - **Resting PPI** — use sensor mode and remain still. Starting PPI can interrupt a recording on the sensor itself. Optical RMSSD uses successive usable pulse intervals. Rejected intervals break the sequence. PPI is available outside active workouts.
 - **Daily check-in** — while resting, use the sensor button to fill the resting heart-rate field with a fresh reading, then save the check-in.
 
+For running or indoor cycling, see [Polar Zone 2 setup and live guidance](sovereign/VO2-COACH.md#running-and-indoor-cycling-in-zone-2).
+
 ## License
 
 GPL-3.0-only, with the additional attribution term from upstream's
