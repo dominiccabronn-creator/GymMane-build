@@ -135,6 +135,13 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     }
                     "scan" -> { scan(); result.success(null) }
                     "connect" -> { connect(call.argument<String>("id") ?: ""); result.success(null) }
+                    "reconnectCoach" -> {
+                        // A coach-only session has no foreground recording to retry for it.
+                        // Never preempt a recording or another connection attempt.
+                        check(state == "idle" && recording == null && allowed() && adapter?.isEnabled == true)
+                        connect(checkNotNull(lastDevice).address)
+                        result.success(true)
+                    }
                     "disconnect" -> { disconnect(); result.success(null) }
                     "workoutStream" -> {
                         val type = call.argument<Int>("type") ?: error("Missing Polar stream")
@@ -273,6 +280,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         "permission" to allowed(), "enabled" to (allowed() && adapter?.isEnabled == true),
         "state" to state, "reconnecting" to (state == "reconnecting"), "error" to error,
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
+        "sampleAgeMs" to bpm?.let { SystemClock.elapsedRealtime() - lastSample },
         "battery" to battery,
         "verityStreams" to (state == "connected" && names[lastDevice?.address]?.contains("Verity", true) == true &&
             gatt?.getService(VerityStreams.service) != null),
@@ -380,7 +388,12 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         lastDevice = device
         reconnectAttempt = 0
         error = ""; state = "connecting"
-        gatt = device.connectGatt(context, false, listener, BluetoothDevice.TRANSPORT_LE)
+        try {
+            gatt = device.connectGatt(context, false, listener, BluetoothDevice.TRANSPORT_LE)
+        } catch (e: Exception) {
+            state = "idle"
+            throw e
+        }
         if (gatt == null) { state = "idle"; error("Connection unavailable") }
         main.postDelayed(connectTimeout, 20000)
     }
@@ -503,12 +516,17 @@ class SovereignHeartBridge private constructor(private val context: Context) {
             return
         }
         if (characteristic != hrMeasurement) return
-        val hr = decodeHr(packet) ?: return
+        val hr = decodeHr(packet)
+        val received = SystemClock.elapsedRealtime()
         main.post {
             if (gatt !== g || closed || state != "connected") return@post
-            bpm = hr; lastSample = SystemClock.elapsedRealtime()
+            // A no-contact or invalid notification invalidates the displayed pulse immediately.
+            bpm = hr
+            if (hr == null) return@post
+            lastSample = received
             val id = recording ?: return@post
             val elapsed = lastSample - startElapsed
+            if (elapsed < 0) return@post
             if (elapsed > 6 * 3600_000L || count >= 100000) { finish(); return@post }
             val nowMs = System.currentTimeMillis()
             count++; sum += hr; peak = maxOf(peak, hr)

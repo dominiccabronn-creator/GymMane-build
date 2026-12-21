@@ -52,7 +52,8 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
 
   void _startTimer() {
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_busy) unawaited(_refresh());
+      // The foreground coach polls the same BLE channel once per second.
+      if (!_busy && ModalRoute.isCurrentOf(context) != false) unawaited(_refresh());
     });
   }
 
