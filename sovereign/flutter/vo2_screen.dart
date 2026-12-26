@@ -347,77 +347,15 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   Future<void> _editHrSettings() async {
     final age = fit.profile.age.clamp(15, 95);
     final est = (220 - age).clamp(100, 250);
-    final maxCtrl = TextEditingController(text: '${maximum ?? est}');
-    final ceilCtrl = TextEditingController(text: ceiling?.toString() ?? '');
-    String? err;
     final saved = await showDialog<({int hrMax, int ceiling})>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => AlertDialog(
-          scrollable: true,
-          title: Text(SovereignPolarCopy.hrSettingsDialogTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(SovereignPolarCopy.hrEstimateHint(age, est)),
-              const SizedBox(height: 10),
-              TextField(
-                controller: maxCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: SovereignPolarCopy.hrMaxCoachLabel),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: ceilCtrl,
-                keyboardType: TextInputType.number,
-                onChanged: (_) => setModal(() {}),
-                decoration: InputDecoration(
-                  labelText: _p('Prag personal de alertă (opțional, 80–250 bpm)', 'Personal alert ceiling (optional, 80–250 bpm)'),
-                ),
-              ),
-              if (ceilCtrl.text.trim().isNotEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => setModal(() => ceilCtrl.clear()),
-                    child: Text(SovereignPolarCopy.clearCeilingAction),
-                  ),
-                ),
-              if (err != null) ...[
-                const SizedBox(height: 6),
-                Text(err!, style: TextStyle(color: sovereignColors(ctx).danger)),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(SovereignPolarCopy.cancelAction),
-            ),
-            FilledButton(
-              onPressed: () {
-                final m = int.tryParse(maxCtrl.text.trim());
-                final cText = ceilCtrl.text.trim();
-                final c = cText.isEmpty ? 0 : int.tryParse(cText);
-                if (m == null || m < 100 || m > 250) {
-                  setModal(() => err = _p('Introdu HRmax între 100 și 250 bpm.', 'Enter HRmax between 100 and 250 bpm.'));
-                  return;
-                }
-                if (c == null || (c != 0 && (c < 80 || c > 250))) {
-                  setModal(() => err = _p('Introdu prag 80–250 bpm sau lasă gol.', 'Enter ceiling 80–250 bpm or leave blank.'));
-                  return;
-                }
-                Navigator.pop(ctx, (hrMax: m, ceiling: c));
-              },
-              child: Text(SovereignPolarCopy.saveAction),
-            ),
-          ],
-        ),
+      builder: (_) => _HrSettingsDialog(
+        age: age,
+        estimate: est,
+        initialMax: maximum ?? est,
+        initialCeiling: ceiling,
       ),
     );
-    maxCtrl.dispose();
-    ceilCtrl.dispose();
     if (saved == null || !mounted) return;
     try {
       await channel.invokeMethod<dynamic>('setHrMax', {'value': saved.hrMax});
@@ -1499,3 +1437,107 @@ class _WalkState extends State<_Walk> {
     );
   }
 }
+
+class _HrSettingsDialog extends StatefulWidget {
+  const _HrSettingsDialog({
+    required this.age,
+    required this.estimate,
+    required this.initialMax,
+    required this.initialCeiling,
+  });
+
+  final int age;
+  final int estimate;
+  final int initialMax;
+  final int? initialCeiling;
+
+  @override
+  State<_HrSettingsDialog> createState() => _HrSettingsDialogState();
+}
+
+class _HrSettingsDialogState extends State<_HrSettingsDialog> {
+  late final TextEditingController _maxCtrl;
+  late final TextEditingController _ceilCtrl;
+  String? _err;
+
+  @override
+  void initState() {
+    super.initState();
+    _maxCtrl = TextEditingController(text: '${widget.initialMax}');
+    _ceilCtrl = TextEditingController(text: widget.initialCeiling?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _maxCtrl.dispose();
+    _ceilCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(SovereignPolarCopy.hrSettingsDialogTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(SovereignPolarCopy.hrEstimateHint(widget.age, widget.estimate)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _maxCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: SovereignPolarCopy.hrMaxCoachLabel),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _ceilCtrl,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: _p(
+                  'Prag personal de alertă (opțional, 80–250 bpm)',
+                  'Personal alert ceiling (optional, 80–250 bpm)',
+                ),
+              ),
+            ),
+            if (_ceilCtrl.text.trim().isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _ceilCtrl.clear()),
+                  child: Text(SovereignPolarCopy.clearCeilingAction),
+                ),
+              ),
+            if (_err != null) ...[
+              const SizedBox(height: 6),
+              Text(_err!, style: TextStyle(color: sovereignColors(context).danger)),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(SovereignPolarCopy.cancelAction),
+          ),
+          FilledButton(
+            onPressed: () {
+              final m = int.tryParse(_maxCtrl.text.trim());
+              final cText = _ceilCtrl.text.trim();
+              final c = cText.isEmpty ? 0 : int.tryParse(cText);
+              if (m == null || m < 100 || m > 250) {
+                setState(() => _err = _p('Introdu HRmax între 100 și 250 bpm.', 'Enter HRmax between 100 and 250 bpm.'));
+                return;
+              }
+              if (c == null || (c != 0 && (c < 80 || c > 250))) {
+                setState(() => _err = _p('Introdu prag 80–250 bpm sau lasă gol.', 'Enter ceiling 80–250 bpm or leave blank.'));
+                return;
+              }
+              Navigator.pop(context, (hrMax: m, ceiling: c));
+            },
+            child: Text(SovereignPolarCopy.saveAction),
+          ),
+        ],
+      );
+}
+

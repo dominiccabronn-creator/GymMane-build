@@ -483,6 +483,8 @@ void main() {
 
     // Start is disabled when HRmax is unset.
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tester.ensureVisible(find.text('Configurează HRmax / Prag'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Configurează HRmax / Prag'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '180');
@@ -491,12 +493,16 @@ void main() {
     expect(hrMax, 180);
 
     // Switch to Norwegian 4x4 (153-171 bpm) -> conflicts with ceiling 150 bpm.
+    await tester.ensureVisible(find.text('4 × 4 norvegian'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('4 × 4 norvegian'));
     await tester.pumpAndSettle();
     expect(find.textContaining('153–171 bpm'), findsWidgets);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
 
     // Clear ceiling inline -> Start unlocks immediately.
+    await tester.ensureVisible(find.text('Ajustează / elimină pragul'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ajustează / elimină pragul'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fără prag'));
@@ -540,10 +546,14 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('4 × 4 norvegian'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('4 × 4 norvegian'));
     await tester.pumpAndSettle();
 
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(CheckboxListTile));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);

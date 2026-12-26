@@ -283,141 +283,15 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   Future<void> _editZoneConfig() async {
     final maxHr = _hrMax ?? _savedHrMax ?? 185;
     final current = fit.heartZoneConfig;
-    var mode = current.mode;
     final defaultRhr = current.restingHr ?? fit.readinessFor(DateTime.now())?.restingBpm ?? 60;
-    final rhrCtrl = TextEditingController(text: '$defaultRhr');
-    final initialBounds = current.boundaries(maxHr);
-    final boundCtrls = [
-      for (final b in initialBounds) TextEditingController(text: '$b'),
-    ];
-    String? dialogError;
     final saved = await showDialog<HeartZoneConfig>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModal) => AlertDialog(
-          scrollable: true,
-          title: Text(SovereignPolarCopy.zoneConfigTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  ChoiceChip(
-                    label: Text(SovereignPolarCopy.zoneModePercent),
-                    selected: mode == HeartZoneMode.percentMax,
-                    onSelected: (_) => setModal(() {
-                      mode = HeartZoneMode.percentMax;
-                      dialogError = null;
-                    }),
-                  ),
-                  ChoiceChip(
-                    label: Text(SovereignPolarCopy.zoneModeKarvonen),
-                    selected: mode == HeartZoneMode.karvonen,
-                    onSelected: (_) => setModal(() {
-                      mode = HeartZoneMode.karvonen;
-                      dialogError = null;
-                    }),
-                  ),
-                  ChoiceChip(
-                    label: Text(SovereignPolarCopy.zoneModeCustom),
-                    selected: mode == HeartZoneMode.custom,
-                    onSelected: (_) => setModal(() {
-                      mode = HeartZoneMode.custom;
-                      dialogError = null;
-                    }),
-                  ),
-                ],
-              ),
-              if (mode == HeartZoneMode.karvonen) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: rhrCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: SovereignPolarCopy.restingHrField,
-                  ),
-                ),
-              ],
-              if (mode == HeartZoneMode.custom) ...[
-                const SizedBox(height: 12),
-                for (var i = 0; i < 5; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TextField(
-                      controller: boundCtrls[i],
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: SovereignPolarCopy.customZoneStart(i + 1),
-                      ),
-                    ),
-                  ),
-              ],
-              if (dialogError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  dialogError!,
-                  style: AppTheme.s(12.5, color: sovereignColors(ctx).danger),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(SovereignCopy.cancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, HeartZoneConfig.standard),
-              child: Text(SovereignPolarCopy.resetZones),
-            ),
-            FilledButton(
-              onPressed: () {
-                if (mode == HeartZoneMode.percentMax) {
-                  Navigator.pop(ctx, HeartZoneConfig.standard);
-                  return;
-                }
-                if (mode == HeartZoneMode.karvonen) {
-                  final rhr = int.tryParse(rhrCtrl.text.trim());
-                  if (rhr == null || rhr < 30 || rhr > 120 || maxHr - rhr < 30) {
-                    setModal(() => dialogError = SovereignPolarCopy.invalidZoneConfig);
-                    return;
-                  }
-                  Navigator.pop(
-                    ctx,
-                    HeartZoneConfig(mode: HeartZoneMode.karvonen, restingHr: rhr),
-                  );
-                  return;
-                }
-                final parsed = [for (final c in boundCtrls) int.tryParse(c.text.trim())];
-                if (parsed.any((v) => v == null) ||
-                    !HeartZoneConfig.validCustomBounds(
-                      parsed.cast<int>(),
-                      maxHr: maxHr,
-                    )) {
-                  setModal(() => dialogError = SovereignPolarCopy.invalidZoneConfig);
-                  return;
-                }
-                Navigator.pop(
-                  ctx,
-                  HeartZoneConfig(
-                    mode: HeartZoneMode.custom,
-                    customBounds: parsed.cast<int>(),
-                  ),
-                );
-              },
-              child: Text(SovereignPolarCopy.saveZones),
-            ),
-          ],
-        ),
+      builder: (_) => _ZoneConfigDialog(
+        maxHr: maxHr,
+        initial: current,
+        defaultRhr: defaultRhr,
       ),
     );
-    rhrCtrl.dispose();
-    for (final c in boundCtrls) {
-      c.dispose();
-    }
     if (saved != null && mounted) {
       fit.setHeartZoneConfig(saved);
       setState(() {});
@@ -1205,3 +1079,166 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
         ),
       );
 }
+
+class _ZoneConfigDialog extends StatefulWidget {
+  const _ZoneConfigDialog({
+    required this.maxHr,
+    required this.initial,
+    required this.defaultRhr,
+  });
+
+  final int maxHr;
+  final HeartZoneConfig initial;
+  final int defaultRhr;
+
+  @override
+  State<_ZoneConfigDialog> createState() => _ZoneConfigDialogState();
+}
+
+class _ZoneConfigDialogState extends State<_ZoneConfigDialog> {
+  late HeartZoneMode _mode;
+  late final TextEditingController _rhrCtrl;
+  late final List<TextEditingController> _boundCtrls;
+  String? _dialogError;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initial.mode;
+    _rhrCtrl = TextEditingController(text: '${widget.defaultRhr}');
+    final initialBounds = widget.initial.boundaries(widget.maxHr);
+    _boundCtrls = [
+      for (final b in initialBounds) TextEditingController(text: '$b'),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _rhrCtrl.dispose();
+    for (final c in _boundCtrls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(SovereignPolarCopy.zoneConfigTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: Text(SovereignPolarCopy.zoneModePercent),
+                  selected: _mode == HeartZoneMode.percentMax,
+                  onSelected: (_) => setState(() {
+                    _mode = HeartZoneMode.percentMax;
+                    _dialogError = null;
+                  }),
+                ),
+                ChoiceChip(
+                  label: Text(SovereignPolarCopy.zoneModeKarvonen),
+                  selected: _mode == HeartZoneMode.karvonen,
+                  onSelected: (_) => setState(() {
+                    _mode = HeartZoneMode.karvonen;
+                    _dialogError = null;
+                  }),
+                ),
+                ChoiceChip(
+                  label: Text(SovereignPolarCopy.zoneModeCustom),
+                  selected: _mode == HeartZoneMode.custom,
+                  onSelected: (_) => setState(() {
+                    _mode = HeartZoneMode.custom;
+                    _dialogError = null;
+                  }),
+                ),
+              ],
+            ),
+            if (_mode == HeartZoneMode.karvonen) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _rhrCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: SovereignPolarCopy.restingHrField,
+                ),
+              ),
+            ],
+            if (_mode == HeartZoneMode.custom) ...[
+              const SizedBox(height: 12),
+              for (var i = 0; i < 5; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: TextField(
+                    controller: _boundCtrls[i],
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: SovereignPolarCopy.customZoneStart(i + 1),
+                    ),
+                  ),
+                ),
+            ],
+            if (_dialogError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _dialogError!,
+                style: AppTheme.s(12.5, color: sovereignColors(context).danger),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(SovereignCopy.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, HeartZoneConfig.standard),
+            child: Text(SovereignPolarCopy.resetZones),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (_mode == HeartZoneMode.percentMax) {
+                Navigator.pop(context, HeartZoneConfig.standard);
+                return;
+              }
+              if (_mode == HeartZoneMode.karvonen) {
+                final rhr = int.tryParse(_rhrCtrl.text.trim());
+                if (rhr == null || rhr < 30 || rhr > 120 || widget.maxHr - rhr < 30) {
+                  setState(() => _dialogError = SovereignPolarCopy.invalidZoneConfig);
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  HeartZoneConfig(mode: HeartZoneMode.karvonen, restingHr: rhr),
+                );
+                return;
+              }
+              final parsed = [for (final c in _boundCtrls) int.tryParse(c.text.trim())];
+              if (parsed.any((v) => v == null) ||
+                  !HeartZoneConfig.validCustomBounds(
+                    parsed.cast<int>(),
+                    maxHr: widget.maxHr,
+                  )) {
+                setState(() => _dialogError = SovereignPolarCopy.invalidZoneConfig);
+                return;
+              }
+              Navigator.pop(
+                context,
+                HeartZoneConfig(
+                  mode: HeartZoneMode.custom,
+                  customBounds: parsed.cast<int>(),
+                ),
+              );
+            },
+            child: Text(SovereignPolarCopy.saveZones),
+          ),
+        ],
+      );
+}
+
