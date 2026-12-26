@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/sovereign_copy.dart';
+import '../l10n/sovereign_polar_copy.dart';
 import '../models/biomarker_record.dart';
 import '../models/daily_readiness.dart';
 import '../services/file_share.dart';
 import '../services/heart_zones.dart';
+import '../services/polar_analytics.dart';
 import '../state/fit_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/sovereign_hr_chart.dart';
 import '../widgets/sovereign_ui.dart';
 
 class SovereignHeartScreen extends StatefulWidget {
@@ -31,6 +34,8 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   final _maxHr = TextEditingController();
   final _ceiling = TextEditingController();
   bool _settingsLoaded = false;
+  int? _savedHrMax;
+  int? _savedCeiling;
 
   @override
   void initState() {
@@ -97,11 +102,17 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
           _status = status;
           _history = history;
           _checkins = checkins;
-          if (!_settingsLoaded) {
-            _maxHr.text = status['hrMax']?.toString() ?? '';
-            _ceiling.text = status['ceiling']?.toString() ?? '';
-            _settingsLoaded = true;
+          final remoteMax = status['hrMax'] is int ? status['hrMax'] as int : null;
+          final remoteCeil = status['ceiling'] is int ? status['ceiling'] as int : null;
+          if (!_settingsLoaded || remoteMax != _savedHrMax) {
+            _maxHr.text = remoteMax?.toString() ?? '';
+            _savedHrMax = remoteMax;
           }
+          if (!_settingsLoaded || remoteCeil != _savedCeiling) {
+            _ceiling.text = remoteCeil?.toString() ?? '';
+            _savedCeiling = remoteCeil;
+          }
+          _settingsLoaded = true;
         });
       }
     } catch (e) {
@@ -177,33 +188,84 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     try {
       final csv = await _channel.invokeMethod<String>('csv', {'id': id});
       if (csv == null || !mounted) return;
-      final totals = HeartZones.durations(HeartZones.parseCsv(csv), maxHr);
+      final samples = HeartZones.parseCsv(csv);
+      final config = fit.heartZoneConfig;
+      final totals = config.durationsFor(samples, maxHr);
       final total = totals.fold<int>(0, (a, b) => a + b);
+      final zoneSecs = [for (final ms in totals) (ms / 1000).round()];
+      final trimp = edwardsTrimp(zoneSecs);
+      final bounds = config.boundaries(maxHr);
+      int? minBpm, maxBpm, avgBpm;
+      if (samples.isNotEmpty) {
+        var lo = samples.first.bpm, hi = samples.first.bpm, sum = 0;
+        for (final s in samples) {
+          if (s.bpm < lo) lo = s.bpm;
+          if (s.bpm > hi) hi = s.bpm;
+          sum += s.bpm;
+        }
+        minBpm = lo;
+        maxBpm = hi;
+        avgBpm = (sum / samples.length).round();
+      }
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: Text(SovereignCopy.zoneDialog),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                SovereignCopy.zoneSummary(
-                  maxHr,
-                  (total / 60000).toStringAsFixed(1),
-                ),
-              ),
-              for (var i = 0; i < totals.length; i++)
-                ListTile(
-                  dense: true,
-                  title: Text(
-                    i == 0 ? SovereignCopy.underZone : '${SovereignCopy.zone}$i',
-                  ),
-                  trailing: Text(
-                    '${(totals[i] / 60000).toStringAsFixed(1)} min',
+          content: SizedBox(
+            width: 340,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  SovereignCopy.zoneSummary(
+                    maxHr,
+                    (total / 60000).toStringAsFixed(1),
                   ),
                 ),
-              Text(SovereignCopy.zoneGap),
-            ],
+                const SizedBox(height: 6),
+                Text(
+                  SovereignPolarCopy.zoneModelActive(config.mode.name, config.restingHr),
+                  style: AppTheme.s(12, color: sovereignColors(context).textSecondary),
+                ),
+                if (samples.length >= 2 && minBpm != null && avgBpm != null && maxBpm != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    SovereignPolarCopy.hrCurveTitle,
+                    style: AppTheme.f(13, weight: FontWeight.w700, color: sovereignColors(context).text),
+                  ),
+                  const SizedBox(height: 6),
+                  SovereignHrChart(samples: samples, hrMax: maxHr, config: config),
+                  const SizedBox(height: 6),
+                  Text(
+                    SovereignPolarCopy.hrStatsLine(minBpm, avgBpm, maxBpm, trimp),
+                    style: AppTheme.s(12, color: sovereignColors(context).textSecondary),
+                  ),
+                ],
+                if (total > 0) ...[
+                  const SizedBox(height: 10),
+                  SovereignZoneBar(zones: totals, height: 10),
+                ],
+                const SizedBox(height: 6),
+                for (var i = 0; i < totals.length; i++)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      i == 0
+                          ? '${SovereignCopy.underZone} (<${bounds[0]})'
+                          : i < 5
+                              ? '${SovereignCopy.zone}$i (${bounds[i - 1]}–${bounds[i] - 1})'
+                              : '${SovereignCopy.zone}5 (${bounds[4]}+)',
+                    ),
+                    trailing: Text(
+                      '${(totals[i] / 60000).toStringAsFixed(1)} min',
+                    ),
+                  ),
+                Text(SovereignCopy.zoneGap),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -216,6 +278,59 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
     }
+  }
+
+  Future<void> _editZoneConfig() async {
+    final maxHr = _hrMax ?? _savedHrMax ?? 185;
+    final current = fit.heartZoneConfig;
+    final defaultRhr = current.restingHr ?? fit.readinessFor(DateTime.now())?.restingBpm ?? 60;
+    final saved = await showDialog<HeartZoneConfig>(
+      context: context,
+      builder: (_) => _ZoneConfigDialog(
+        maxHr: maxHr,
+        initial: current,
+        defaultRhr: defaultRhr,
+      ),
+    );
+    if (saved != null && mounted) {
+      fit.setHeartZoneConfig(saved);
+      setState(() {});
+    }
+  }
+
+  void _saveHrvToReadiness(double rmssd) {
+    final rounded = double.parse(rmssd.toStringAsFixed(1));
+    if (!rounded.isFinite || rounded < 5 || rounded > 300) return;
+    final now = DateTime.now();
+    final dayKey = DailyReadiness.dayKey(now);
+    final existing = fit.readinessFor(now);
+    fit.saveDailyReadiness(
+      DailyReadiness(
+        dayKey,
+        sleep: existing?.sleep ?? 3,
+        energy: existing?.energy ?? _energy,
+        recovery: existing?.recovery ?? 3,
+        stress: existing?.stress ?? 3,
+        symptoms: existing?.symptoms ?? false,
+        sleepHours: existing?.sleepHours,
+        restingBpm: existing?.restingBpm,
+        hrvRmssd: rounded,
+      ),
+    );
+    fit.saveBiomarker(
+      BiomarkerRecord(
+        id: 'readiness-hrv-$dayKey',
+        metric: 'hrvRmssd',
+        day: dayKey,
+        value: rounded,
+        unit: 'ms',
+        source: 'Polar PPI',
+      ),
+    );
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(SovereignPolarCopy.hrvSaved(rounded))),
+    );
   }
 
   Future<void> _delete(String method, dynamic id) async {
@@ -318,6 +433,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
         symptoms: existing?.symptoms ?? false,
         sleepHours: sleep,
         restingBpm: resting ?? existing?.restingBpm,
+        hrvRmssd: existing?.hrvRmssd,
       ),
     );
     if (resting != null) {
@@ -396,7 +512,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                         const SizedBox(height: 6),
                         SovereignBadge(
                           text:
-                              '${SovereignCopy.zone}${HeartZones.zone(_status['bpm'] as int, _hrMax!)}',
+                              '${SovereignCopy.zone}${fit.heartZoneConfig.zoneFor(_status['bpm'] as int, _hrMax!)}',
                           color: gc.accent,
                         ),
                       ],
@@ -598,15 +714,35 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                         keyboardType: TextInputType.number,
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
-                          labelText: SovereignCopy.hrMaxLabel,
+                          labelText: SovereignPolarCopy.hrMaxCoachLabel,
+                          helperText: _hrMax != null && _hrMax != _savedHrMax
+                              ? SovereignPolarCopy.unsavedHint
+                              : null,
                         ),
                       ),
                       const SizedBox(height: 8),
                       SovereignPillButton(
                         text: SovereignCopy.saveHrMax,
+                        primary: _hrMax != null && _hrMax != _savedHrMax,
                         onTap: _busy || _hrMax == null
                             ? null
                             : () => _action('setHrMax', {'value': _hrMax}),
+                      ),
+                      const SizedBox(height: 10),
+                      Divider(color: gc.border),
+                      const SizedBox(height: 6),
+                      Text(
+                        SovereignPolarCopy.zoneModelActive(
+                          fit.heartZoneConfig.mode.name,
+                          fit.heartZoneConfig.restingHr,
+                        ),
+                        style: AppTheme.s(12.5, color: gc.textSecondary),
+                      ),
+                      const SizedBox(height: 8),
+                      SovereignPillButton(
+                        text: SovereignPolarCopy.zoneConfigButton,
+                        icon: Icons.tune_rounded,
+                        onTap: _busy ? null : _editZoneConfig,
                       ),
                     ],
                   ),
@@ -740,13 +876,87 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                     Text('PPG 1–3: ${values.take(3).join(' / ')} · ${SovereignCopy.ambient} ${values[3]}'),
                   if (streamKind == 'PPI' && values.length == 4)
                     Text('PPI ${values[0]} ms · ${SovereignCopy.intervalError} ${values[1]} ms'),
-                  if (stream['rmssd'] is num)
+                  if (stream['rmssd'] is num) ...[
                     Text('RMSSD (PPI) · ${(stream['rmssd'] as num).toStringAsFixed(1)} ms'),
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: () => _saveHrvToReadiness((stream['rmssd'] as num).toDouble()),
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(SovereignPolarCopy.saveRmssdToday),
+                    ),
+                  ],
                   if ((stream['error'] ?? '') != '') Text(stream['error'].toString()),
                   if (!streamActive && stream['exportable'] == true && (stream['rows'] as int? ?? 0) > 0 && streamKind != null)
                     TextButton(onPressed: () => _exportStream(streamKind), child: Text(SovereignCopy.exportCsv)),
                   const SizedBox(height: 14),
                 ],
+                Builder(
+                  builder: (_) {
+                    final hrvTrend = HrvTrendSummary.compute(
+                      fit.dailyReadiness,
+                      DateTime.now(),
+                    );
+                    final tone = switch (hrvTrend.band) {
+                      HrvBand.belowBaseline => gc.warn,
+                      HrvBand.aboveBaseline || HrvBand.typical => gc.sage,
+                      HrvBand.insufficient => gc.textSecondary,
+                    };
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SovereignSectionTitle(SovereignPolarCopy.hrvTitle),
+                        SovereignCard(
+                          borderColor: hrvTrend.latestMs == null
+                              ? null
+                              : tone.withValues(alpha: 0.45),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      hrvTrend.latestMs == null
+                                          ? SovereignPolarCopy.hrvEmpty
+                                          : SovereignPolarCopy.hrvMetricsLine(
+                                              latestMs: hrvTrend.latestMs!,
+                                              avg7dMs: hrvTrend.avg7dMs,
+                                              baseline30dMs: hrvTrend.baseline30dMs,
+                                              deltaPct: hrvTrend.deltaPct,
+                                              count30d: hrvTrend.count30d,
+                                            ),
+                                      style: AppTheme.s(13, color: gc.text),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  SovereignBadge(
+                                    text: SovereignPolarCopy.hrvBandLabel(
+                                      hrvTrend.band.name,
+                                    ),
+                                    color: tone,
+                                  ),
+                                ],
+                              ),
+                              if (hrvTrend.recentValues.length >= 2) ...[
+                                const SizedBox(height: 10),
+                                SovereignMiniBarStrip(
+                                  values: hrvTrend.recentValues,
+                                  color: tone,
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                              Text(
+                                SovereignPolarCopy.hrvDisclaimer,
+                                style: AppTheme.s(11.5, color: gc.textTertiary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+                    );
+                  },
+                ),
                 SovereignSectionTitle(SovereignCopy.dailyCheckin),
                 Text(
                   SovereignCopy.checkinHelp,
@@ -869,3 +1079,166 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
         ),
       );
 }
+
+class _ZoneConfigDialog extends StatefulWidget {
+  const _ZoneConfigDialog({
+    required this.maxHr,
+    required this.initial,
+    required this.defaultRhr,
+  });
+
+  final int maxHr;
+  final HeartZoneConfig initial;
+  final int defaultRhr;
+
+  @override
+  State<_ZoneConfigDialog> createState() => _ZoneConfigDialogState();
+}
+
+class _ZoneConfigDialogState extends State<_ZoneConfigDialog> {
+  late HeartZoneMode _mode;
+  late final TextEditingController _rhrCtrl;
+  late final List<TextEditingController> _boundCtrls;
+  String? _dialogError;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initial.mode;
+    _rhrCtrl = TextEditingController(text: '${widget.defaultRhr}');
+    final initialBounds = widget.initial.boundaries(widget.maxHr);
+    _boundCtrls = [
+      for (final b in initialBounds) TextEditingController(text: '$b'),
+    ];
+  }
+
+  @override
+  void dispose() {
+    _rhrCtrl.dispose();
+    for (final c in _boundCtrls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(SovereignPolarCopy.zoneConfigTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: Text(SovereignPolarCopy.zoneModePercent),
+                  selected: _mode == HeartZoneMode.percentMax,
+                  onSelected: (_) => setState(() {
+                    _mode = HeartZoneMode.percentMax;
+                    _dialogError = null;
+                  }),
+                ),
+                ChoiceChip(
+                  label: Text(SovereignPolarCopy.zoneModeKarvonen),
+                  selected: _mode == HeartZoneMode.karvonen,
+                  onSelected: (_) => setState(() {
+                    _mode = HeartZoneMode.karvonen;
+                    _dialogError = null;
+                  }),
+                ),
+                ChoiceChip(
+                  label: Text(SovereignPolarCopy.zoneModeCustom),
+                  selected: _mode == HeartZoneMode.custom,
+                  onSelected: (_) => setState(() {
+                    _mode = HeartZoneMode.custom;
+                    _dialogError = null;
+                  }),
+                ),
+              ],
+            ),
+            if (_mode == HeartZoneMode.karvonen) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _rhrCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: SovereignPolarCopy.restingHrField,
+                ),
+              ),
+            ],
+            if (_mode == HeartZoneMode.custom) ...[
+              const SizedBox(height: 12),
+              for (var i = 0; i < 5; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: TextField(
+                    controller: _boundCtrls[i],
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: SovereignPolarCopy.customZoneStart(i + 1),
+                    ),
+                  ),
+                ),
+            ],
+            if (_dialogError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _dialogError!,
+                style: AppTheme.s(12.5, color: sovereignColors(context).danger),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(SovereignCopy.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, HeartZoneConfig.standard),
+            child: Text(SovereignPolarCopy.resetZones),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (_mode == HeartZoneMode.percentMax) {
+                Navigator.pop(context, HeartZoneConfig.standard);
+                return;
+              }
+              if (_mode == HeartZoneMode.karvonen) {
+                final rhr = int.tryParse(_rhrCtrl.text.trim());
+                if (rhr == null || rhr < 30 || rhr > 120 || widget.maxHr - rhr < 30) {
+                  setState(() => _dialogError = SovereignPolarCopy.invalidZoneConfig);
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  HeartZoneConfig(mode: HeartZoneMode.karvonen, restingHr: rhr),
+                );
+                return;
+              }
+              final parsed = [for (final c in _boundCtrls) int.tryParse(c.text.trim())];
+              if (parsed.any((v) => v == null) ||
+                  !HeartZoneConfig.validCustomBounds(
+                    parsed.cast<int>(),
+                    maxHr: widget.maxHr,
+                  )) {
+                setState(() => _dialogError = SovereignPolarCopy.invalidZoneConfig);
+                return;
+              }
+              Navigator.pop(
+                context,
+                HeartZoneConfig(
+                  mode: HeartZoneMode.custom,
+                  customBounds: parsed.cast<int>(),
+                ),
+              );
+            },
+            child: Text(SovereignPolarCopy.saveZones),
+          ),
+        ],
+      );
+}
+

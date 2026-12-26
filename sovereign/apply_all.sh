@@ -27,7 +27,8 @@ for patch in \
   apply_intelligence_copy.py \
   apply_attribution.py \
   apply_data_sovereignty.py \
-  apply_vo2.py
+  apply_vo2.py \
+  apply_polar_flow_features.py
 do
   echo "::group::$patch"
   python3 "$builder/sovereign/$patch" "$target"

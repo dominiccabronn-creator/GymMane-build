@@ -9,6 +9,7 @@ class DailyReadiness {
     required this.symptoms,
     this.sleepHours,
     this.restingBpm,
+    this.hrvRmssd,
   });
 
   final String day;
@@ -16,6 +17,7 @@ class DailyReadiness {
   final bool symptoms;
   final double? sleepHours;
   final int? restingBpm;
+  final double? hrvRmssd;
 
   static String dayKey(DateTime time) {
     final d = time.toLocal();
@@ -25,7 +27,8 @@ class DailyReadiness {
   bool get valid =>
       [sleep, energy, recovery, stress].every((v) => v >= 1 && v <= 5) &&
       (sleepHours == null || (sleepHours!.isFinite && sleepHours! >= 0 && sleepHours! <= 24)) &&
-      (restingBpm == null || (restingBpm! >= 20 && restingBpm! <= 250));
+      (restingBpm == null || (restingBpm! >= 20 && restingBpm! <= 250)) &&
+      (hrvRmssd == null || (hrvRmssd!.isFinite && hrvRmssd! >= 5 && hrvRmssd! <= 300));
 
   bool get cautious => symptoms || sleep <= 2 || energy <= 2 || recovery <= 2 || stress >= 4;
 
@@ -38,6 +41,7 @@ class DailyReadiness {
         'symptoms': symptoms,
         if (sleepHours != null) 'sleepHours': sleepHours!,
         if (restingBpm != null) 'restingBpm': restingBpm!,
+        if (hrvRmssd != null) 'hrvRmssd': hrvRmssd!,
       };
 
   static DailyReadiness? fromJson(Object? raw) {
@@ -49,7 +53,8 @@ class DailyReadiness {
         stress = raw['stress'],
         symptoms = raw['symptoms'],
         rawHours = raw['sleepHours'],
-        rawBpm = raw['restingBpm'];
+        rawBpm = raw['restingBpm'],
+        rawHrv = raw['hrvRmssd'];
     if (day is! String ||
         !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day) ||
         sleep is! int ||
@@ -61,6 +66,7 @@ class DailyReadiness {
     }
     if (rawHours != null && rawHours is! num) return null;
     if (rawBpm != null && rawBpm is! int) return null;
+    if (rawHrv != null && rawHrv is! num) return null;
     final date = DateTime.tryParse(day);
     if (date == null || dayKey(date) != day) return null;
     final entry = DailyReadiness(
@@ -72,6 +78,7 @@ class DailyReadiness {
       symptoms: symptoms,
       sleepHours: (rawHours as num?)?.toDouble(),
       restingBpm: rawBpm as int?,
+      hrvRmssd: (rawHrv as num?)?.toDouble(),
     );
     return entry.valid ? entry : null;
   }

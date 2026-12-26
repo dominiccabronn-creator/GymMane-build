@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymmane/l10n/sovereign_locale.dart';
+import 'package:gymmane/models/daily_readiness.dart';
 import 'package:gymmane/screens/vo2_screen.dart';
 import 'package:gymmane/services/heart_zones.dart';
 import 'package:gymmane/services/local_store.dart';
@@ -437,4 +438,169 @@ void main() {
     expect(find.text('Reia').hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('missing HRmax and ceiling conflict on Norwegian 4x4 can be resolved inline', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.resetAllData();
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prev = SovereignLocale.mode;
+    SovereignLocale.setMode('ro');
+    addTearDown(() => SovereignLocale.setMode(prev));
+
+    const channel = MethodChannel('gymmane/sovereign-heart');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    int? hrMax;
+    int? ceiling = 150;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setHrMax') {
+        hrMax = (call.arguments as Map)['value'] as int;
+        return null;
+      }
+      if (call.method == 'setCeiling') {
+        final v = (call.arguments as Map)['value'] as int;
+        ceiling = v > 0 ? v : null;
+        return null;
+      }
+      if (call.method == 'status') {
+        return {
+          'state': 'connected',
+          'bpm': 95,
+          'hrMax': hrMax,
+          'ceiling': ceiling,
+          'sampleAgeMs': 100,
+        };
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
+    await tester.pumpAndSettle();
+
+    // Start is disabled when HRmax is unset.
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tester.ensureVisible(find.text('Configurează HRmax / Prag'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Configurează HRmax / Prag'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '180');
+    await tester.tap(find.text('Salvează'));
+    await tester.pumpAndSettle();
+    expect(hrMax, 180);
+
+    // Switch to Norwegian 4x4 (153-171 bpm) -> conflicts with ceiling 150 bpm.
+    await tester.ensureVisible(find.text('4 × 4 norvegian'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4 × 4 norvegian'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('153–171 bpm'), findsWidgets);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+
+    // Clear ceiling inline -> Start unlocks immediately.
+    await tester.ensureVisible(find.text('Ajustează / elimină pragul'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ajustează / elimină pragul'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fără prag'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salvează'));
+    await tester.pumpAndSettle();
+    expect(ceiling, isNull);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('cautious check-in without symptoms allows explicit confirmation for Norwegian 4x4', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.resetAllData();
+    fit.saveDailyReadiness(DailyReadiness(
+      DailyReadiness.dayKey(DateTime.now()),
+      sleep: 2,
+      energy: 3,
+      recovery: 3,
+      stress: 3,
+      symptoms: false,
+    ));
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prev = SovereignLocale.mode;
+    SovereignLocale.setMode('ro');
+    addTearDown(() => SovereignLocale.setMode(prev));
+
+    const channel = MethodChannel('gymmane/sovereign-heart');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'status') {
+        return {'state': 'connected', 'bpm': 95, 'hrMax': 185, 'sampleAgeMs': 100};
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('4 × 4 norvegian'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4 × 4 norvegian'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tester.ensureVisible(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('disconnected Polar allows timer-only guided workout without writing fake HR logs', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.resetAllData();
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prev = SovereignLocale.mode;
+    SovereignLocale.setMode('ro');
+    addTearDown(() => SovereignLocale.setMode(prev));
+
+    const channel = MethodChannel('gymmane/sovereign-heart');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'status') {
+        return {'state': 'idle', 'bpm': null, 'hrMax': null, 'permission': true, 'enabled': true};
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bicicletă fitness'));
+    await tester.pumpAndSettle();
+
+    // Primary Polar Start stays disabled, timer-only fallback works.
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    await tester.ensureVisible(find.text('Pornește doar cronometrul (fără Polar)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pornește doar cronometrul (fără Polar)'));
+    await tester.pump();
+    expect(find.text('10:00'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text('9:58'), findsOneWidget);
+    await tester.tap(find.text('Oprește fără salvare'));
+    await tester.pumpAndSettle();
+    expect(fit.aerobicLogs, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
+
