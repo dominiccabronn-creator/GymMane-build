@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/sovereign_intelligence_copy.dart';
+import '../l10n/sovereign_polar_copy.dart';
 import '../models/biomarker_record.dart';
 import '../models/daily_readiness.dart';
+import '../services/polar_analytics.dart';
 import '../state/fit_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/sovereign_hr_chart.dart';
 import '../widgets/sovereign_ui.dart';
 
 class ReadinessScreen extends StatefulWidget {
@@ -20,6 +23,7 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
   late bool _symptoms;
   late final TextEditingController _sleepHours;
   late final TextEditingController _restingHr;
+  late final TextEditingController _hrvRmssd;
   String? _error;
 
   @override
@@ -35,6 +39,9 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
     final todayRestingBiomarker = fit.biomarkerRecords
         .where((b) => b.metric == 'restingHr' && b.day == _day)
         .firstOrNull;
+    final todayHrvBiomarker = fit.biomarkerRecords
+        .where((b) => b.metric == 'hrvRmssd' && b.day == _day)
+        .firstOrNull;
     _sleepHours = TextEditingController(
       text: old?.sleepHours?.toStringAsFixed(1) ?? '',
     );
@@ -44,12 +51,19 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
               ? todayRestingBiomarker.value.round().toString()
               : ''),
     );
+    _hrvRmssd = TextEditingController(
+      text: old?.hrvRmssd?.toStringAsFixed(1) ??
+          (todayHrvBiomarker != null
+              ? todayHrvBiomarker.value.toStringAsFixed(1)
+              : ''),
+    );
   }
 
   @override
   void dispose() {
     _sleepHours.dispose();
     _restingHr.dispose();
+    _hrvRmssd.dispose();
     super.dispose();
   }
 
@@ -60,8 +74,10 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
     }
     final hoursText = _sleepHours.text.trim().replaceAll(',', '.');
     final bpmText = _restingHr.text.trim();
+    final hrvText = _hrvRmssd.text.trim().replaceAll(',', '.');
     double? hours;
     int? bpm;
+    double? hrv;
     if (hoursText.isNotEmpty) {
       hours = double.tryParse(hoursText);
       if (hours == null || !hours.isFinite || hours < 0 || hours > 24) {
@@ -72,6 +88,13 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
     if (bpmText.isNotEmpty) {
       bpm = int.tryParse(bpmText);
       if (bpm == null || bpm < 20 || bpm > 250) {
+        setState(() => _error = SovereignIntelligenceCopy.invalidOptionalMetrics);
+        return;
+      }
+    }
+    if (hrvText.isNotEmpty) {
+      hrv = double.tryParse(hrvText);
+      if (hrv == null || !hrv.isFinite || hrv < 5 || hrv > 300) {
         setState(() => _error = SovereignIntelligenceCopy.invalidOptionalMetrics);
         return;
       }
@@ -87,6 +110,7 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
         symptoms: _symptoms,
         sleepHours: hours,
         restingBpm: bpm,
+        hrvRmssd: hrv,
       ),
     );
     if (bpm != null) {
@@ -97,6 +121,18 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
           day: _day,
           value: bpm.toDouble(),
           unit: 'bpm',
+          source: 'Daily Readiness',
+        ),
+      );
+    }
+    if (hrv != null) {
+      fit.saveBiomarker(
+        BiomarkerRecord(
+          id: 'readiness-hrv-$_day',
+          metric: 'hrvRmssd',
+          day: _day,
+          value: hrv,
+          unit: 'ms',
           source: 'Daily Readiness',
         ),
       );
@@ -198,6 +234,16 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _hrvRmssd,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: SovereignPolarCopy.hrvFieldOptional,
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
@@ -233,7 +279,81 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
                   primary: true,
                   onTap: _save,
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 16),
+                Builder(
+                  builder: (_) {
+                    final hrvTrend = HrvTrendSummary.compute(
+                      fit.dailyReadiness,
+                      DateTime.now(),
+                    );
+                    final tone = switch (hrvTrend.band) {
+                      HrvBand.belowBaseline => gc.warn,
+                      HrvBand.aboveBaseline || HrvBand.typical => gc.sage,
+                      HrvBand.insufficient => gc.textSecondary,
+                    };
+                    return SovereignCard(
+                      borderColor: hrvTrend.latestMs == null
+                          ? null
+                          : tone.withValues(alpha: 0.45),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  SovereignPolarCopy.hrvTitle,
+                                  style: AppTheme.f(
+                                    14.5,
+                                    weight: FontWeight.w800,
+                                    color: gc.text,
+                                  ),
+                                ),
+                              ),
+                              SovereignBadge(
+                                text: SovereignPolarCopy.hrvBandLabel(
+                                  hrvTrend.band.name,
+                                ),
+                                color: tone,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          if (hrvTrend.latestMs == null)
+                            Text(
+                              SovereignPolarCopy.hrvEmpty,
+                              style: AppTheme.s(12.5, color: gc.textSecondary),
+                            )
+                          else ...[
+                            Text(
+                              SovereignPolarCopy.hrvMetricsLine(
+                                latestMs: hrvTrend.latestMs!,
+                                avg7dMs: hrvTrend.avg7dMs,
+                                baseline30dMs: hrvTrend.baseline30dMs,
+                                deltaPct: hrvTrend.deltaPct,
+                                count30d: hrvTrend.count30d,
+                              ),
+                              style: AppTheme.s(13, color: gc.text),
+                            ),
+                            if (hrvTrend.recentValues.length >= 2) ...[
+                              const SizedBox(height: 10),
+                              SovereignMiniBarStrip(
+                                values: hrvTrend.recentValues,
+                                color: tone,
+                              ),
+                            ],
+                            const SizedBox(height: 6),
+                            Text(
+                              SovereignPolarCopy.hrvDisclaimer,
+                              style: AppTheme.s(11.5, color: gc.textTertiary),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 20),
                 SovereignSectionTitle(SovereignIntelligenceCopy.msg35),
                 for (final e in fit.dailyReadiness.take(14)) ...[
                   SovereignCard(
@@ -272,6 +392,7 @@ class _ReadinessScreenState extends State<ReadinessScreen> {
                                   symptoms: e.symptoms,
                                   sleepHours: e.sleepHours,
                                   restingBpm: e.restingBpm,
+                                  hrvRmssd: e.hrvRmssd,
                                 ),
                                 style: AppTheme.s(12.5, color: gc.textSecondary),
                               ),

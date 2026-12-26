@@ -144,8 +144,8 @@ class SovereignIntelligenceCopy {
   static String get sleepHoursOptional => _p('Durata somnului (ore, opțional)', 'Sleep duration (hours, optional)');
   static String get restingHrOptional => _p('Puls în repaus (bpm, opțional)', 'Resting HR (bpm, optional)');
   static String get invalidOptionalMetrics => _p(
-        'Verifică durata somnului (0–24 h) și pulsul în repaus (20–250 bpm).',
-        'Verify sleep duration (0–24 h) and resting HR (20–250 bpm).',
+        'Verifică somnul (0–24 h), pulsul în repaus (20–250 bpm) și HRV RMSSD (5–300 ms).',
+        'Verify sleep (0–24 h), resting HR (20–250 bpm), and HRV RMSSD (5–300 ms).',
       );
   static String get cautionBanner => _p(
         'Evaluare zilnică: precauție raportată astăzi (auto-raport, neclinic).',
@@ -164,6 +164,7 @@ class SovereignIntelligenceCopy {
     required bool symptoms,
     double? sleepHours,
     int? restingBpm,
+    double? hrvRmssd,
   }) {
     final base = _p(
       'Somn $sleep · Energie $energy · Recuperare $recovery · Stres $stress',
@@ -172,6 +173,7 @@ class SovereignIntelligenceCopy {
     final extras = <String>[
       if (sleepHours != null) '${sleepHours.toStringAsFixed(1)} h',
       if (restingBpm != null) '$restingBpm bpm',
+      if (hrvRmssd != null) 'HRV ${hrvRmssd.toStringAsFixed(1)} ms',
       if (symptoms) _p('Simptome', 'Symptoms'),
     ];
     return extras.isEmpty ? base : '$base · ${extras.join(' · ')}';

@@ -1,17 +1,57 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
-import '../services/file_share.dart';
-
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/sovereign_locale.dart';
+import '../l10n/sovereign_polar_copy.dart';
+import '../services/file_share.dart';
 import '../services/heart_zones.dart';
-import '../services/vo2_coach.dart';
+import '../services/polar_analytics.dart';
 import '../services/screen_awake.dart';
+import '../services/vo2_coach.dart';
 import '../state/fit_state.dart';
+import '../widgets/sovereign_hr_chart.dart';
 import '../widgets/sovereign_ui.dart';
+import 'readiness_screen.dart';
+
+enum _Vo2Blocker {
+  noSensor,
+  noHrMax,
+  ceilingConflict,
+  aboveCeiling,
+  symptoms,
+  cautious,
+  waitingRecovery,
+  settingsChanged,
+}
+
+class _TimerOnlySession {
+  _TimerOnlySession(this.plan, this.dose, this.sport, {this.resistance})
+      : phases = blocks(plan, dose);
+  final Protocol plan;
+  final int dose;
+  final Sport sport;
+  final int? resistance;
+  final List<Block> phases;
+  int index = 0, elapsed = 0;
+  bool paused = false;
+  bool get done => index >= phases.length;
+  Block get phase => phases[index];
+  int get remaining => phase.seconds - elapsed;
+
+  void tick() {
+    if (done) return;
+    elapsed++;
+    if (elapsed >= phase.seconds) {
+      index++;
+      elapsed = 0;
+    }
+  }
+}
 
 String _p(String ro, String en) => SovereignLocale.pick(ro, en);
 String get vo2CoachTitle => _p('Antrenor VO₂max', 'VO₂max Coach');
@@ -72,6 +112,12 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   bool polling = false, foreground = true, voice = false, preparing = false;
   String? sensorState;
   bool reconnecting = false;
+  bool btPermission = true, btEnabled = true, hasLastDevice = false;
+  String? lastDeviceName;
+  List<Map<String, String>> scannedDevices = const [];
+  bool cautionConfirmed = false;
+  final List<int> liveTrace = [];
+  _TimerOnlySession? timerSession;
   int? bpm, maximum, ceiling;
   Sport sport = Sport.run;
   int? resistance;
@@ -182,6 +228,10 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     if (!foreground) {
       bpm = null;
       if (running) _pause(_p('Aplicație în fundal', 'App in background'));
+      if (timerSession != null && !timerSession!.paused) {
+        _releaseScreen();
+        timerSession!.paused = true;
+      }
       unawaited(_native('silenceCoach'));
     } else {
       unawaited(_poll());
@@ -191,15 +241,15 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   @override
   void dispose() {
     timer.cancel();
-    if (running) _releaseScreen();
+    if (running || (timerSession != null && !timerSession!.paused)) _releaseScreen();
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_native('closeCoach'));
     super.dispose();
   }
 
-  Future<bool> _native(String method, [String? text]) async {
+  Future<bool> _native(String method, [Object? args]) async {
     try {
-      return await channel.invokeMethod<bool>(method, text).timeout(const Duration(seconds: 6)) ?? false;
+      return await channel.invokeMethod<bool>(method, args).timeout(const Duration(seconds: 6)) ?? false;
     } catch (_) {
       return false;
     }
@@ -263,6 +313,221 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     await _poll();
   }
 
+  Future<void> _requestPermission() async {
+    try {
+      await channel.invokeMethod<dynamic>('permission');
+    } catch (_) {}
+    await _poll();
+  }
+
+  Future<void> _scanSensors() async {
+    setState(() => reconnecting = true);
+    try {
+      await channel.invokeMethod<dynamic>('scan');
+    } catch (e) {
+      if (mounted) _notice(e.toString());
+    } finally {
+      if (mounted) setState(() => reconnecting = false);
+    }
+    await _poll();
+  }
+
+  Future<void> _connectSensor(String id) async {
+    setState(() => reconnecting = true);
+    try {
+      await channel.invokeMethod<dynamic>('connect', {'id': id});
+    } catch (e) {
+      if (mounted) _notice(e.toString());
+    } finally {
+      if (mounted) setState(() => reconnecting = false);
+    }
+    await _poll();
+  }
+
+  Future<void> _editHrSettings() async {
+    final age = fit.profile.age.clamp(15, 95);
+    final est = (220 - age).clamp(100, 250);
+    final maxCtrl = TextEditingController(text: '${maximum ?? est}');
+    final ceilCtrl = TextEditingController(text: ceiling?.toString() ?? '');
+    String? err;
+    final saved = await showDialog<({int hrMax, int ceiling})>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          scrollable: true,
+          title: Text(SovereignPolarCopy.hrSettingsDialogTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(SovereignPolarCopy.hrEstimateHint(age, est)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: maxCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: SovereignPolarCopy.hrMaxCoachLabel),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ceilCtrl,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setModal(() {}),
+                decoration: InputDecoration(
+                  labelText: _p('Prag personal de alertă (opțional, 80–250 bpm)', 'Personal alert ceiling (optional, 80–250 bpm)'),
+                ),
+              ),
+              if (ceilCtrl.text.trim().isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => setModal(() => ceilCtrl.clear()),
+                    child: Text(SovereignPolarCopy.clearCeilingAction),
+                  ),
+                ),
+              if (err != null) ...[
+                const SizedBox(height: 6),
+                Text(err!, style: TextStyle(color: sovereignColors(ctx).danger)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(SovereignPolarCopy.cancelAction),
+            ),
+            FilledButton(
+              onPressed: () {
+                final m = int.tryParse(maxCtrl.text.trim());
+                final cText = ceilCtrl.text.trim();
+                final c = cText.isEmpty ? 0 : int.tryParse(cText);
+                if (m == null || m < 100 || m > 250) {
+                  setModal(() => err = _p('Introdu HRmax între 100 și 250 bpm.', 'Enter HRmax between 100 and 250 bpm.'));
+                  return;
+                }
+                if (c == null || (c != 0 && (c < 80 || c > 250))) {
+                  setModal(() => err = _p('Introdu prag 80–250 bpm sau lasă gol.', 'Enter ceiling 80–250 bpm or leave blank.'));
+                  return;
+                }
+                Navigator.pop(ctx, (hrMax: m, ceiling: c));
+              },
+              child: Text(SovereignPolarCopy.saveAction),
+            ),
+          ],
+        ),
+      ),
+    );
+    maxCtrl.dispose();
+    ceilCtrl.dispose();
+    if (saved == null || !mounted) return;
+    try {
+      await channel.invokeMethod<dynamic>('setHrMax', {'value': saved.hrMax});
+      await channel.invokeMethod<dynamic>('setCeiling', {'value': saved.ceiling});
+      setState(() {
+        maximum = saved.hrMax;
+        ceiling = saved.ceiling > 0 ? saved.ceiling : null;
+      });
+    } catch (e) {
+      if (mounted) _notice(e.toString());
+    }
+    await _poll();
+  }
+
+  Future<void> _openReadiness() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ReadinessScreen()),
+    );
+    if (mounted) setState(() => cautionConfirmed = false);
+  }
+
+  Future<void> _importPolarFlow() async {
+    final hrMax = maximum;
+    if (hrMax == null) {
+      _notice(SovereignPolarCopy.importNeedHrMax);
+      await _editHrSettings();
+      if (maximum == null || !mounted) return;
+    }
+    final activeMax = maximum!;
+    try {
+      final res = await FilePicker.platform.pickFiles(withData: true);
+      if (res == null || res.files.isEmpty || !mounted) return;
+      final picked = res.files.single;
+      var bytes = picked.bytes;
+      if (bytes == null && picked.path != null) {
+        final file = File(picked.path!);
+        if (await file.length() > polarFlowImportMaxBytes) {
+          if (mounted) _notice(SovereignPolarCopy.importFailed);
+          return;
+        }
+        bytes = await file.readAsBytes();
+      }
+      if (bytes == null || bytes.length > polarFlowImportMaxBytes) {
+        if (mounted) _notice(SovereignPolarCopy.importFailed);
+        return;
+      }
+      final text = utf8.decode(bytes, allowMalformed: true);
+      final parsed = parsePolarFlowExport(
+        text,
+        hrMax: activeMax,
+        fallbackSport: sport,
+      );
+      if (parsed == null) {
+        if (mounted) _notice(SovereignPolarCopy.importFailed);
+        return;
+      }
+      fit.saveAerobicLog(parsed.log);
+      if (mounted) {
+        setState(() => latest = parsed.log);
+        _notice(
+          SovereignPolarCopy.importSuccess(
+            parsed.format.toUpperCase(),
+            (parsed.log.seconds / 60).round(),
+            parsed.sampleCount,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) _notice(SovereignPolarCopy.importFailed);
+    }
+  }
+
+  void _startTimerOnly() {
+    if (!foreground || symptoms) return;
+    if (plan == Protocol.monitor) return;
+    unawaited(ScreenAwake.keepOn(true));
+    final ts = _TimerOnlySession(plan, dose, sport, resistance: indoor ? resistance : null);
+    setState(() {
+      timerSession = ts;
+      timer.cancel();
+      timer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_poll()));
+      last = 0;
+    });
+    _say(_stage(ts.phase.stage));
+  }
+
+  void _toggleTimerPause() {
+    final ts = timerSession;
+    if (ts == null) return;
+    setState(() {
+      ts.paused = !ts.paused;
+      if (ts.paused) {
+        _releaseScreen();
+        _say(_p('Pauză', 'Paused'));
+      } else {
+        unawaited(ScreenAwake.keepOn(true));
+        timer.cancel();
+        timer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_poll()));
+        last = 0;
+        _say(_stage(ts.phase.stage));
+      }
+    });
+  }
+
+  void _stopTimerOnly() {
+    _releaseScreen();
+    unawaited(_native('silenceCoach'));
+    setState(() => timerSession = null);
+  }
+
   Future<void> _poll() async {
     if (polling || !foreground) return;
     polling = true;
@@ -278,13 +543,49 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     if (!mounted || token != generation || !foreground) return;
     final pulse = data?['bpm'], max = data?['hrMax'], limit = data?['ceiling'];
     sensorState = data?['state']?.toString();
+    btPermission = data?['permission'] != false;
+    btEnabled = data?['enabled'] != false;
+    hasLastDevice = data?['hasLastDevice'] == true;
+    lastDeviceName = data?['lastDeviceName']?.toString();
+    final rawDevices = data?['devices'];
+    if (rawDevices is List) {
+      scannedDevices = [
+        for (final item in rawDevices)
+          if (item is Map && item['id'] != null)
+            {
+              'id': item['id'].toString(),
+              'name': (item['name'] ?? 'Polar').toString(),
+            },
+      ];
+    }
     final age = data?['sampleAgeMs'];
-    // Older bridges already expire HR at five seconds. For live coaching
-    // tolerate a missed 1 Hz update, but don't coach on a frozen display.
-    final fresh = age == null || (age is int && age >= 0 && age <= 2500);
+    // Live coaching enforces strict 2.5s freshness; setup uses 5s matching bridge status.
+    final maxAge = session != null ? 2500 : 5000;
+    final fresh = age == null || (age is int && age >= 0 && age <= maxAge);
     bpm = sensorState == 'connected' && fresh && pulse is int && pulse >= 20 && pulse <= 250 ? pulse : null;
     maximum = max is int && max >= 100 && max <= 250 ? max : null;
     ceiling = limit is int && limit > 0 ? limit : null;
+
+    final ts = timerSession;
+    if (ts != null && !ts.paused) {
+      final now = timer.tick;
+      final before = ts.index;
+      while (last < now && !ts.done) {
+        last++;
+        ts.tick();
+        if (before != ts.index) break;
+      }
+      if (ts.done) {
+        _releaseScreen();
+        setState(() => timerSession = null);
+        _say(SovereignPolarCopy.timerOnlyComplete);
+        _notice(SovereignPolarCopy.timerOnlyComplete);
+        return;
+      } else if (before != ts.index) {
+        _say(_stage(ts.phase.stage));
+      }
+    }
+
     final s = session;
     if (s != null && running) {
       final now = timer.tick;
@@ -297,6 +598,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
         while (last < now && !s.done) {
           last++;
           s.tick(bpm!);
+          liveTrace.add(bpm!);
+          if (liveTrace.length > 120) liveTrace.removeAt(0);
           if (before != s.index) break;
         }
         if (s.done) {
@@ -325,11 +628,17 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   void _start() {
     if (!foreground || _warning() != null) return;
     unawaited(ScreenAwake.keepOn(true));
+    final freshStart = session == null;
     final s = session ?? AerobicSession(plan, dose, maximum!, ceiling, fit.readinessFor(DateTime.now())?.restingBpm,
         sport: sport, resistance: indoor ? resistance : null);
     setState(() {
+      if (freshStart) {
+        liveTrace.clear();
+        if (bpm != null) liveTrace.add(bpm!);
+      }
       if (s.monitoring && paused) s.interrupt();
       session = s;
+      timerSession = null;
       waitingFor = null;
       timer.cancel();
       timer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_poll()));
@@ -342,7 +651,12 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   void _stop() {
     _releaseScreen();
     unawaited(_native('silenceCoach'));
-    setState(() { session = null; paused = false; waitingFor = null; });
+    setState(() {
+      session = null;
+      paused = false;
+      waitingFor = null;
+      liveTrace.clear();
+    });
   }
 
   void _finish(AerobicSession s) {
@@ -353,6 +667,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       session = null;
       paused = false;
       waitingFor = null;
+      liveTrace.clear();
       latest = entry;
     });
     fit.saveAerobicLog(entry);
@@ -673,59 +988,295 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       const SizedBox(height: 14),
       Text('HRmax ${s.maxHr}   ·   ${_p("Prag de alertă", "Ceiling")} ${s.ceiling ?? "—"}',
           style: TextStyle(color: gc.textSecondary), textAlign: TextAlign.center),
+      if (liveTrace.length >= 2) ...[
+        const SizedBox(height: 12),
+        SovereignCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                SovereignPolarCopy.liveSparklineLabel,
+                style: TextStyle(color: gc.textSecondary, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              SovereignLiveHrSparkline(
+                values: liveTrace,
+                targetLow: monitor ? null : s.low,
+                targetHigh: monitor ? null : s.high,
+                ceiling: s.ceiling,
+              ),
+            ],
+          ),
+        ),
+      ],
     ]);
   }
 
-  String? _warning() {
+  Widget _timerLive(_TimerOnlySession ts) {
+    final gc = sovereignColors(context);
+    final round = ts.plan != Protocol.steady && ts.phase.round != 0 ? ' ${ts.phase.round}/${ts.dose}' : '';
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SovereignCard(
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${_name(ts.plan)} · ${_stage(ts.phase.stage)}$round',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                SovereignBadge(
+                  text: SovereignPolarCopy.timerOnlyBadge,
+                  color: gc.info,
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _time(ts.remaining),
+              style: sovereignNumStyle(76, weight: FontWeight.w900, color: gc.text),
+            ),
+            const SizedBox(height: 12),
+            LinearProgressIndicator(
+              value: ts.elapsed / ts.phase.seconds,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(4),
+              backgroundColor: gc.mutedFill,
+              color: gc.accent,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              ts.paused ? _p('În pauză', 'Paused') : _technique(ts.sport),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: gc.textSecondary, fontSize: 15),
+            ),
+            if (ts.sport == Sport.indoorBike && ts.resistance != null) ...[
+              const SizedBox(height: 8),
+              Text('${_p("Rezistență planificată", "Planned resistance")} · ${ts.resistance}'),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              SovereignPolarCopy.timerOnlyNote,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: gc.textTertiary, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    ]);
+  }
+
+  ({_Vo2Blocker kind, String text})? _diagnose() {
     final s = session;
     final limit = ceiling;
     final max = maximum;
     final pulse = bpm;
     if (s != null && max != null && (max != s.maxHr || limit != s.ceiling)) {
-      return settingsChanged;
+      return (kind: _Vo2Blocker.settingsChanged, text: settingsChanged);
     }
-    if (pulse == null || max == null) {
-      if (s == null) {
-        return _p('Conectează Polar și salvează HRmax pe ecranul anterior.',
-            'Connect Polar and save HRmax on the previous screen.');
+    if (pulse == null) {
+      if (s != null) {
+        if (sensorState == 'connecting' || sensorState == 'reconnecting') {
+          return (
+            kind: _Vo2Blocker.noSensor,
+            text: _p('Se reconectează Polar…', 'Reconnecting Polar…'),
+          );
+        }
+        return (kind: _Vo2Blocker.noSensor, text: lost);
+      }
+      if (!btPermission) {
+        return (kind: _Vo2Blocker.noSensor, text: SovereignPolarCopy.allowBluetooth);
+      }
+      if (!btEnabled) {
+        return (kind: _Vo2Blocker.noSensor, text: SovereignPolarCopy.enableBluetooth);
       }
       if (sensorState == 'connecting' || sensorState == 'reconnecting') {
-        return _p('Se reconectează Polar…', 'Reconnecting Polar…');
+        return (
+          kind: _Vo2Blocker.noSensor,
+          text: _p('Se reconectează Polar…', 'Reconnecting Polar…'),
+        );
       }
-      return lost;
+      if (sensorState == 'connected') {
+        return (kind: _Vo2Blocker.noSensor, text: SovereignPolarCopy.polarConnectedWaiting);
+      }
+      return (kind: _Vo2Blocker.noSensor, text: SovereignPolarCopy.polarNotConnected);
     }
-    if (limit != null && pulse >= limit) return alert;
-    if (symptoms || (tired && plan != Protocol.steady && plan != Protocol.monitor)) {
-      return _p('Verifică starea de azi înainte de a continua.', 'Review today’s check-in before continuing.');
+    if (max == null) {
+      return (kind: _Vo2Blocker.noHrMax, text: SovereignPolarCopy.missingHrMax);
+    }
+    if (limit != null && pulse >= limit) {
+      return (
+        kind: _Vo2Blocker.aboveCeiling,
+        text: s != null ? alert : '$alert ($pulse ≥ $limit bpm)',
+      );
+    }
+    if (symptoms) {
+      return (kind: _Vo2Blocker.symptoms, text: SovereignPolarCopy.symptomsBlocked);
+    }
+    if (tired && !cautionConfirmed && plan != Protocol.steady && plan != Protocol.monitor) {
+      return (kind: _Vo2Blocker.cautious, text: SovereignPolarCopy.cautiousCheckinNotice);
     }
     final target = workTarget(plan, max, limit);
     if (plan != Protocol.monitor && target.high < target.low) {
-      return _p('Ținta depășește pragul personal. Alege un efort mai ușor.',
-          'Target conflicts with your ceiling. Choose an easier effort.');
+      final raw = workTarget(plan, max, null);
+      return (
+        kind: _Vo2Blocker.ceilingConflict,
+        text: SovereignPolarCopy.ceilingConflictDetail(raw.low, raw.high, limit ?? 0),
+      );
     }
     if (waitingFor != null && pulse > waitingFor!) {
-      return _p('Așteaptă până la cel mult $waitingFor bpm.', 'Wait until at or below $waitingFor bpm.');
+      return (
+        kind: _Vo2Blocker.waitingRecovery,
+        text: _p('Așteaptă până la cel mult $waitingFor bpm.', 'Wait until at or below $waitingFor bpm.'),
+      );
     }
     return null;
+  }
+
+  String? _warning() => _diagnose()?.text;
+
+  Widget _blockerCard(({_Vo2Blocker kind, String text}) diag) {
+    final gc = sovereignColors(context);
+    final isDanger = diag.kind == _Vo2Blocker.symptoms || diag.kind == _Vo2Blocker.aboveCeiling;
+    final tone = isDanger ? gc.danger : gc.warn;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tone.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, size: 20, color: tone),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  diag.text,
+                  style: TextStyle(color: gc.text, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          if (diag.kind == _Vo2Blocker.noSensor) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (!btPermission)
+                  OutlinedButton.icon(
+                    onPressed: _requestPermission,
+                    icon: const Icon(Icons.bluetooth_rounded),
+                    label: Text(SovereignPolarCopy.allowBluetooth),
+                  ),
+                if (btPermission && btEnabled && hasLastDevice && sensorState == 'idle')
+                  OutlinedButton.icon(
+                    onPressed: reconnecting ? null : _reconnect,
+                    icon: const Icon(Icons.bluetooth_connected_rounded),
+                    label: Text(_p('Reconectează Polar', 'Reconnect Polar')),
+                  ),
+                if (btPermission && btEnabled && sensorState != 'connected')
+                  OutlinedButton.icon(
+                    onPressed: reconnecting ? null : _scanSensors,
+                    icon: const Icon(Icons.bluetooth_searching_rounded),
+                    label: Text(SovereignPolarCopy.scanSensors),
+                  ),
+              ],
+            ),
+            if (sensorState != 'connected' && scannedDevices.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final d in scannedDevices)
+                    ActionChip(
+                      avatar: const Icon(Icons.sensors_rounded, size: 16),
+                      label: Text(d['name'] ?? 'Polar'),
+                      onPressed: reconnecting ? null : () => _connectSensor(d['id']!),
+                    ),
+                ],
+              ),
+            ],
+          ],
+          if (diag.kind == _Vo2Blocker.noHrMax ||
+              diag.kind == _Vo2Blocker.ceilingConflict ||
+              diag.kind == _Vo2Blocker.aboveCeiling) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _editHrSettings,
+              icon: const Icon(Icons.tune_rounded),
+              label: Text(
+                diag.kind == _Vo2Blocker.noHrMax
+                    ? SovereignPolarCopy.setHrMaxAction
+                    : SovereignPolarCopy.adjustCeilingAction,
+              ),
+            ),
+          ],
+          if (diag.kind == _Vo2Blocker.symptoms) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _openReadiness,
+              icon: const Icon(Icons.battery_charging_full_rounded),
+              label: Text(SovereignPolarCopy.openReadinessAction),
+            ),
+          ],
+          if (diag.kind == _Vo2Blocker.cautious) ...[
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: cautionConfirmed,
+              title: Text(SovereignPolarCopy.confirmCautionToggle),
+              onChanged: (v) => setState(() => cautionConfirmed = v == true),
+            ),
+            OutlinedButton.icon(
+              onPressed: _openReadiness,
+              icon: const Icon(Icons.battery_charging_full_rounded),
+              label: Text(SovereignPolarCopy.openReadinessAction),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final s = session;
+    final ts = timerSession;
     final limit = ceiling;
     final max = maximum;
     final pulse = bpm;
-    final warning = _warning();
+    final diag = _diagnose();
+    final warning = diag?.text;
+    final activeAny = s != null || ts != null;
+    final canStartTimerOnly = s == null &&
+        ts == null &&
+        pulse == null &&
+        plan != Protocol.monitor &&
+        !symptoms &&
+        !(tired && !cautionConfirmed && plan != Protocol.steady);
     return PopScope(
-      canPop: s == null,
+      canPop: !activeAny,
       onPopInvokedWithResult: (popped, _) {
         if (!popped && running) setState(() => _pause(_p('Pauză', 'Paused'), manual: true));
+        if (!popped && ts != null && !ts.paused) _toggleTimerPause();
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(s == null ? vo2CoachTitle : _sport(sport)),
+          title: Text(!activeAny ? vo2CoachTitle : _sport(sport)),
           actions: [
-            if (s != null) IconButton(
+            if (activeAny) IconButton(
               tooltip: _p('Voce offline', 'Offline voice'),
               isSelected: voice,
               onPressed: preparing ? null : () => _toggle(!voice),
@@ -734,40 +1285,66 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
             ),
           ],
         ),
-        bottomNavigationBar: s == null ? null : SafeArea(
+        bottomNavigationBar: !activeAny ? null : SafeArea(
           minimum: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (!running && s.monitoring)
-              OutlinedButton.icon(onPressed: s.work > 0 ? () => _finish(s) : null,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(_p('Încheie și salvează', 'Finish and save'))),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 56),
-                  disabledForegroundColor: sovereignColors(context).textSecondary),
-              onPressed: running ? () => setState(() => _pause(_p('Pauză', 'Paused'), manual: true))
-                  : warning == null ? _start : null,
-              icon: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
-              label: Text(running ? _p('Pauză', 'Pause') : _p('Reia', 'Resume'),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            ),
-          ]),
+          child: s != null
+              ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (!running && s.monitoring)
+                    OutlinedButton.icon(onPressed: s.work > 0 ? () => _finish(s) : null,
+                        icon: const Icon(Icons.save_outlined),
+                        label: Text(_p('Încheie și salvează', 'Finish and save'))),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 56),
+                        disabledForegroundColor: sovereignColors(context).textSecondary),
+                    onPressed: running ? () => setState(() => _pause(_p('Pauză', 'Paused'), manual: true))
+                        : warning == null ? _start : null,
+                    icon: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                    label: Text(running ? _p('Pauză', 'Pause') : _p('Reia', 'Resume'),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                ])
+              : FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+                  onPressed: _toggleTimerPause,
+                  icon: Icon(ts!.paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                  label: Text(ts.paused ? _p('Reia', 'Resume') : _p('Pauză', 'Pause'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
         ),
-        body: ListView(key: ValueKey(s != null), padding: const EdgeInsets.all(12), children: [
+        body: ListView(key: ValueKey(activeAny), padding: const EdgeInsets.all(12), children: [
           if (s != null) ...[
             _live(s, warning),
             if (!running)
               TextButton(onPressed: _stop, child: Text(_p('Oprește fără salvare', 'Stop without saving'))),
+          ] else if (ts != null) ...[
+            _timerLive(ts),
+            TextButton(onPressed: _stopTimerOnly, child: Text(_p('Oprește fără salvare', 'Stop without saving'))),
           ] else ...[
             _card([
               _title('Polar  ·  ${pulse ?? "—"} bpm  ${pulse != null && max != null ? "Z${HeartZones.zone(pulse, max)}" : ""}'),
-              Text('HRmax ${max ?? "—"}   ·   ${_p("Prag", "Ceiling")} ${limit ?? "—"}'),
+              Row(
+                children: [
+                  Expanded(child: Text('HRmax ${max ?? "—"}   ·   ${_p("Prag", "Ceiling")} ${limit ?? "—"}')),
+                  IconButton(
+                    tooltip: SovereignPolarCopy.setHrMaxAction,
+                    onPressed: _editHrSettings,
+                    icon: const Icon(Icons.tune_rounded),
+                  ),
+                ],
+              ),
               if (warning != null) Text(warning),
             ]),
             if (latest != null) _card([_title(_p('Ultima sesiune', 'Latest session')), _summary(latest!)]),
             _setup(),
             SwitchListTile(title: Text(_p('Voce offline', 'Offline voice')), value: voice, onChanged: preparing ? null : _toggle),
-            if (warning != null) Text(warning),
+            if (diag != null) _blockerCard(diag),
             FilledButton(onPressed: warning == null ? _start : null, child: Text(_p('Începe', 'Start'))),
+            if (canStartTimerOnly)
+              OutlinedButton.icon(
+                onPressed: _startTimerOnly,
+                icon: const Icon(Icons.timer_outlined),
+                label: Text(SovereignPolarCopy.startTimerOnly),
+              ),
             OutlinedButton(onPressed: _walk, child: Text(_p('Test Rockport · estimare VO₂max', 'Rockport walk · VO₂max estimate'))),
             _history(),
           ],
@@ -784,8 +1361,17 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   Widget _history() {
+    final gc = sovereignColors(context);
     final logs = fit.aerobicLogs;
     final now = DateTime.now();
+    final load = CardioLoadSummary.compute(logs, now);
+    final loadColor = switch (load.status) {
+      CardioLoadStatus.productive => gc.sage,
+      CardioLoadStatus.overreaching => gc.danger,
+      CardioLoadStatus.detraining => gc.warn,
+      CardioLoadStatus.maintaining => gc.info,
+      CardioLoadStatus.insufficient => gc.textSecondary,
+    };
     int minutes(int start, int end) => logs.where((r) {
       final age = now.difference(r.at);
       return age >= Duration(days: start) && age < Duration(days: end);
@@ -796,11 +1382,46 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     final tests = logs.where((r) => r.score != null).toList();
     String number(double value) => value.toStringAsFixed(1);
     return _card([
+      Row(
+        children: [
+          Expanded(child: _title(SovereignPolarCopy.cardioLoadTitle)),
+          SovereignBadge(
+            text: SovereignPolarCopy.cardioLoadStatusLabel(load.status.name),
+            color: loadColor,
+          ),
+        ],
+      ),
+      Text(
+        SovereignPolarCopy.cardioLoadMetrics(
+          strain: load.strain7d,
+          tolerance: load.tolerance28d,
+          total7d: load.totalTrimp7d,
+          ratio: load.ratio,
+        ),
+      ),
+      if (load.sessions28d > 0)
+        SovereignMiniBarStrip(values: load.dailyLoads14d, color: loadColor),
+      Text(
+        SovereignPolarCopy.cardioLoadHelp,
+        style: TextStyle(color: gc.textSecondary, fontSize: 12),
+      ),
+      const Divider(),
       _title('${_sport(sport)} · ${_p("ultimele 7 zile", "last 7 days")}'),
       Text('${weekly.length} ${_p("sesiuni", "sessions")} · Z2 ${_time(zoneTwo)}'),
-      if (logs.any((r) => r.cardio != null))
-        OutlinedButton.icon(onPressed: _export, icon: const Icon(Icons.share_outlined),
-            label: Text(_p('Export cardio · JSON', 'Export cardio · JSON'))),
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          if (logs.any((r) => r.cardio != null))
+            OutlinedButton.icon(onPressed: _export, icon: const Icon(Icons.share_outlined),
+                label: Text(_p('Export cardio · JSON', 'Export cardio · JSON'))),
+          OutlinedButton.icon(
+            onPressed: _importPolarFlow,
+            icon: const Icon(Icons.file_upload_outlined),
+            label: Text(SovereignPolarCopy.importPolarFlow),
+          ),
+        ],
+      ),
       _title(_p('Progres · minute înregistrate', 'Progress · recorded minutes')),
       Text('${_p('Ultimele 7 zile', 'Last 7 days')} · ${minutes(0,7)} vs ${minutes(7,14)}'),
       Text('${_p('Ultimele 30 de zile', 'Last 30 days')} · ${minutes(0,30)} vs ${minutes(30,60)}'),
@@ -812,10 +1433,18 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       for (final r in logs.take(visible)) ExpansionTile(
         key: ObjectKey(r),
         title: Text(r.score == null ? _name(Protocol.values.byName(r.name)) : 'Rockport ≈ ${number(r.score!)} mL/kg/min'),
-        subtitle: Text('${r.cardio == null ? "" : "${_sport(r.cardio!.sport)} · "}${MaterialLocalizations.of(context).formatShortDate(r.at)}'),
+        subtitle: Text(
+          '${r.cardio == null ? "" : "${_sport(r.cardio!.sport)} · "}${MaterialLocalizations.of(context).formatShortDate(r.at)}${r.score == null && r.seconds > 0 ? " · ${SovereignPolarCopy.trimpBadge(edwardsTrimp(r.zones))}" : ""}',
+        ),
         children: [
           if (r.cardio != null) _summary(r),
           if (r.score == null) ...[
+            if (r.seconds > 0) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SovereignZoneBar(zones: r.zones, height: 8),
+              ),
+            ],
             if (r.name != Protocol.monitor.name)
               Text('${_time(r.seconds)} · ${r.rounds} ${_p("runde", "rounds")}'),
             Wrap(spacing: 12, children: [for (var i = 0; i < 6; i++) Text('Z$i  ${_time(r.zones[i])}')]),

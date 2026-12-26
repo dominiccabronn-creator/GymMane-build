@@ -12,6 +12,7 @@ class BiomarkerSpec {
 
 const biomarkerSpecs = <String, BiomarkerSpec>{
   'restingHr': BiomarkerSpec('Puls în repaus', ['bpm'], labelEn: 'Resting heart rate'),
+  'hrvRmssd': BiomarkerSpec('HRV (RMSSD repaus)', ['ms'], labelEn: 'HRV (resting RMSSD)'),
   'glucose': BiomarkerSpec('Glicemie', ['mg/dL', 'mmol/L'], labelEn: 'Fasting glucose'),
   'hba1c': BiomarkerSpec('HbA1c', ['%', 'mmol/mol'], labelEn: 'HbA1c'),
   'ldl': BiomarkerSpec('LDL-C', ['mg/dL', 'mmol/L'], labelEn: 'LDL-C'),

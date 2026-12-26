@@ -139,8 +139,13 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                         // A coach-only session has no foreground recording to retry for it.
                         // Never preempt a recording or another connection attempt.
                         check(state == "idle" && recording == null && allowed() && adapter?.isEnabled == true)
-                        connect(checkNotNull(lastDevice).address)
-                        result.success(true)
+                        val targetId = lastDevice?.address ?: settings.getString("lastDeviceId", null)
+                        if (targetId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            connect(targetId)
+                            result.success(true)
+                        }
                     }
                     "disconnect" -> { disconnect(); result.success(null) }
                     "workoutStream" -> {
@@ -282,8 +287,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
         "sampleAgeMs" to bpm?.let { SystemClock.elapsedRealtime() - lastSample },
         "battery" to battery,
-        "verityStreams" to (state == "connected" && names[lastDevice?.address]?.contains("Verity", true) == true &&
+        "verityStreams" to (state == "connected" && (names[lastDevice?.address] ?: settings.getString("lastDeviceName", null))?.contains("Verity", true) == true &&
             gatt?.getService(VerityStreams.service) != null),
+        "hasLastDevice" to (lastDevice != null || !settings.getString("lastDeviceId", null).isNullOrBlank()),
+        "lastDeviceName" to (names[lastDevice?.address] ?: settings.getString("lastDeviceName", null)),
         "stream" to streams.status(), "plannedStream" to nextWorkoutStream,
         "workoutStream" to (workoutFile?.type ?: 0),
         "autoWorkout" to settings.getBoolean("autoWorkout", false),
@@ -383,7 +390,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
 
     private fun connect(id: String) {
         check(allowed()) { "Nearby devices permission required" }
-        val device = devices[id] ?: error("Scan and select a device first")
+        val device = devices[id]
+            ?: lastDevice?.takeIf { it.address == id }
+            ?: id.takeIf { BluetoothAdapter.checkBluetoothAddress(it) }?.let { runCatching { adapter?.getRemoteDevice(it) }.getOrNull() }
+            ?: error("Scan and select a device first")
         disconnect()
         lastDevice = device
         reconnectAttempt = 0
@@ -472,6 +482,12 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                     reconnectAttempt = 0
                     error = ""
                     state = "connected"
+                    lastDevice?.let { dev ->
+                        val label = names[dev.address] ?: runCatching { dev.name }.getOrNull() ?: settings.getString("lastDeviceName", null)
+                        settings.edit().putString("lastDeviceId", dev.address).apply {
+                            if (!label.isNullOrBlank()) putString("lastDeviceName", label)
+                        }.apply()
+                    }
                     // Battery is optional; do not fail an otherwise working heart-rate link.
                     if (linkedWorkout && (workoutFile != null || nextWorkoutStream != 0)) startWorkoutStream()
                     else g.getService(batteryService)?.getCharacteristic(batteryLevel)?.let { ch ->
