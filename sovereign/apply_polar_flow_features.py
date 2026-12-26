@@ -66,7 +66,7 @@ edit(
     "        if (_heartZoneConfig.mode != HeartZoneMode.percentMax) 'sovereignHeartZones': _heartZoneConfig.toJson(),",
 )
 
-# Add VO2max Coach direct tile and Cardio Load + HRV overview to SovereignCommandCenter.
+# Add Cardio Load + HRV overview to SovereignCommandCenter (VO2max Coach stays inside Polar screen).
 cc = "lib/screens/sovereign_command_center.dart"
 edit(
     cc,
@@ -74,8 +74,7 @@ edit(
     "import '../l10n/sovereign_polar_copy.dart';\n"
     "import '../services/polar_analytics.dart';\n"
     "import '../widgets/sovereign_hr_chart.dart';\n"
-    "import 'sovereign_training_screen.dart';\n"
-    "import 'vo2_screen.dart';",
+    "import 'sovereign_training_screen.dart';",
 )
 edit(
     cc,
@@ -96,18 +95,6 @@ edit(
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const SovereignHeartScreen(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  SovereignNavTile(
-                    icon: Icons.directions_bike_rounded,
-                    title: vo2CoachTitle,
-                    subtitle: SovereignPolarCopy.vo2TileSubtitle,
-                    accent: gc.info,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const Vo2Screen(),
                       ),
                     ),
                   ),
