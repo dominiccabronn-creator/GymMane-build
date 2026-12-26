@@ -32,6 +32,7 @@ Connect the sensor in the Cardio screen. Enable workout auto-start to record hea
 - **Daily check-in** — while resting, use the sensor button to fill the resting heart-rate field with a fresh reading, then save the check-in.
 
 For running or indoor cycling, see [Polar Zone 2 setup and live guidance](sovereign/VO2-COACH.md#running-and-indoor-cycling-in-zone-2).
+For jump rope, rowing and AirBike, see [live Polar monitoring and saving short sets](sovereign/VO2-COACH.md#jump-rope-rowing-machine-and-airbike).
 
 ## License
 

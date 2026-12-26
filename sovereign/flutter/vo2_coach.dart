@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'heart_zones.dart';
 
-enum Protocol { four, thirty, sixty, steady, progressive }
+enum Protocol { four, thirty, sixty, steady, progressive, monitor }
 enum Stage { warm, work, recover, cool }
 enum Cue { ease, settle, hold, build, extend }
 
@@ -10,16 +10,19 @@ enum Cue { ease, settle, hold, build, extend }
 /// Z2 ends strictly before 70%. The personal alert always takes precedence.
 ({int low, int high}) workTarget(Protocol plan, int maxHr, int? ceiling) {
   final (start, end) = switch (plan) {
-    Protocol.steady => (60, 70),
+    Protocol.steady || Protocol.monitor => (60, 70),
     Protocol.four => (85, 95),
     _ => (75, 85),
   };
   final low = (maxHr * start + 99) ~/ 100;
-  final high = (maxHr * end - (plan == Protocol.steady ? 1 : 0)) ~/ 100;
+  final high = (maxHr * end - (end == 70 ? 1 : 0)) ~/ 100;
   return (low: low, high: math.min(high, (ceiling ?? 251) - 1));
 }
 
 typedef Block = ({Stage stage, int seconds, int round});
+
+// Keep a single continuous recording within the existing per-zone storage bound.
+const monitorLimitSeconds = 2 * 60 * 60;
 
 List<Block> blocks(Protocol plan, int count) {
   final steady = plan == Protocol.steady;
@@ -30,7 +33,9 @@ List<Block> blocks(Protocol plan, int count) {
     Protocol.sixty => 60,
     Protocol.steady => count.clamp(10, 60).toInt() * 60,
     Protocol.progressive => 90,
+    Protocol.monitor => monitorLimitSeconds,
   };
+  if (plan == Protocol.monitor) return [(stage: Stage.work, seconds: seconds, round: 1)];
   return [
     (stage: Stage.warm, seconds: 600, round: 0),
     for (var i = 1; i <= rounds; i++) ...[
@@ -48,13 +53,15 @@ double? rockport({required int age, required double kg, required String sex,
     required int seconds, required int finishBpm}) {
   if (age < 30 || age > 69 || !kg.isFinite || kg < 25 || kg > 350 ||
       !{'male', 'female'}.contains(sex) || seconds < 480 || seconds > 3600 ||
-      finishBpm < 40 || finishBpm > 230) return null;
+      finishBpm < 40 || finishBpm > 230) {
+    return null;
+  }
   final value = 132.853 - .0769 * kg * 2.20462262 - .3877 * age +
       (sex == 'male' ? 6.315 : 0) - 3.2649 * seconds / 60 - .1565 * finishBpm;
   return value > 0 && value < 100 ? value : null;
 }
 
-enum Sport { run, bike, indoorBike }
+enum Sport { run, bike, indoorBike, jumpRope, rowing, airBike }
 
 class CardioReport {
   const CardioReport(this.sport, this.maxHr, this.resting, this.ceiling,
@@ -73,7 +80,7 @@ class CardioReport {
     'interrupted': interrupted, 'rpe': rpe,
   };
 
-  static CardioReport? decode(Object? data, int seconds) {
+  static CardioReport? decode(Object? data, int seconds, {bool monitor = false}) {
     if (data is! Map) return null;
     final sport = Sport.values.where((e) => e.name == data['sport']).firstOrNull;
     bool valid(String key, int min, int max, {bool optional = false}) {
@@ -82,11 +89,13 @@ class CardioReport {
     }
     if (sport == null || !valid('hrMax',100,250) || !valid('restingBpm',20,250,optional:true) ||
         !valid('ceiling',80,250,optional:true) || !valid('rpe',1,10,optional:true) ||
-        !valid('workSec',1,3600) || !valid('workAvgBpm',20,250) ||
+        !valid('workSec',1,monitor ? monitorLimitSeconds : 3600) || !valid('workAvgBpm',20,250) ||
         !valid('workPeakBpm',data['workAvgBpm'],250) || data['interrupted'] is! bool ||
         !valid('targetSec',0,data['workSec']) || !valid('aboveSec',0,data['workSec']-data['targetSec']) ||
-        !valid('recoverySec',0,3600) || !valid('extraSec',0,data['recoverySec']) ||
-        data['workSec'] + data['recoverySec'] + 900 != seconds) return null;
+        !valid('recoverySec',0,monitor ? 0 : 3600) || !valid('extraSec',0,data['recoverySec']) ||
+        data['workSec'] + data['recoverySec'] + (monitor ? 0 : 900) != seconds) {
+      return null;
+    }
     return CardioReport(sport, data['hrMax'], data['restingBpm'], data['ceiling'],
         data['workSec'], data['targetSec'], data['aboveSec'], data['workAvgBpm'],
         data['workPeakBpm'], data['recoverySec'], data['extraSec'], data['interrupted'], data['rpe'],
@@ -100,6 +109,7 @@ enum Advice { baseline, repeat, easy, longer, anotherRound, fixed }
 /// A voluntary, conservative trial after two comparable completed sessions.
 Advice cardioAdvice(Iterable<AerobicLog> history, Sport sport, Protocol plan,
     int dose, int? maxHr, int? ceiling, bool cautious, DateTime now, {int? resistance}) {
+  if (plan == Protocol.monitor) return Advice.baseline;
   if (cautious) return Advice.easy;
   final recent = history.where((r) => r.cardio?.sport == sport && r.name == plan.name &&
       !r.at.isAfter(now) && now.difference(r.at) <= const Duration(days: 42)).take(2).toList();
@@ -108,13 +118,21 @@ Advice cardioAdvice(Iterable<AerobicLog> history, Sport sport, Protocol plan,
     final c = r.cardio!;
     if (sport == Sport.indoorBike && c.resistance != resistance) return Advice.baseline;
     if (c.maxHr != maxHr || c.ceiling != ceiling ||
-        (plan == Protocol.steady ? c.work != dose * 60 : r.rounds != dose)) return Advice.baseline;
+        (plan == Protocol.steady ? c.work != dose * 60 : r.rounds != dose)) {
+      return Advice.baseline;
+    }
     if (c.interrupted || c.extension > 0 || c.above * 10 > c.work ||
-        (c.rpe ?? 0) >= 9) return Advice.easy;
+        (c.rpe ?? 0) >= 9) {
+      return Advice.easy;
+    }
     if (c.rpe == null || c.rpe! > (plan == Protocol.steady ? 5 : 8) ||
-        r.first == null || r.first! <= 0) return Advice.repeat;
+        r.first == null || r.first! <= 0) {
+      return Advice.repeat;
+    }
     if ((plan == Protocol.steady || plan == Protocol.four) &&
-        c.inTarget * 10 < c.work * 7) return Advice.repeat;
+        c.inTarget * 10 < c.work * 7) {
+      return Advice.repeat;
+    }
   }
   if (recent.length < 2 || recent.first.at.difference(recent.last.at) < const Duration(hours: 12)) {
     return Advice.baseline;
@@ -149,15 +167,24 @@ class AerobicLog {
       final at = m['at'], name = m['name'], z = m['zones'], v = m['score'], n = m['rounds'];
       if (at is! int || at <= 0 || at > 4102444800000 ||
           z is! List || z.length != 6 || !z.every((s) => s is int && s >= 0 && s <= 7200) ||
-          n is! int || n < 0 || n > 16 || !drop(m['first']) || !drop(m['second'])) continue;
+          n is! int || n < 0 || n > 16 || !drop(m['first']) || !drop(m['second'])) {
+        continue;
+      }
       if (name == 'rockport') {
         if (v is! num || !v.isFinite || v <= 0 || v >= 100) continue;
       } else if (v != null || !Protocol.values.any((p) => p.name == name)) {
         continue;
       }
+      final zones = List<int>.from(z);
+      final monitor = name == Protocol.monitor.name;
+      final cardio = name == 'rockport' ? null
+          : CardioReport.decode(m['cardio'], zones.reduce((a, b) => a + b), monitor: monitor);
+      if (monitor && (cardio == null || n != 1 || m['first'] != null || m['second'] != null ||
+          cardio.inTarget != zones[2] || cardio.above != zones[3] + zones[4] + zones[5])) {
+        continue;
+      }
       result.add(AerobicLog(DateTime.fromMillisecondsSinceEpoch(at), name as String,
-          List<int>.from(z), first: m['first'] as int?, second: m['second'] as int?,
-          cardio: name == 'rockport' ? null : CardioReport.decode(m['cardio'], List<int>.from(z).reduce((a,b) => a+b)),
+          zones, first: m['first'] as int?, second: m['second'] as int?, cardio: cardio,
           score: (v as num?)?.toDouble(), rounds: n));
     }
     return result..sort((a, b) => b.at.compareTo(a.at));
@@ -190,7 +217,9 @@ class AerobicSession {
   bool get done => index == phases.length;
   Block get phase => phases[index];
   int get remaining => phase.seconds + extra - elapsed;
-  bool get hard => phase.stage == Stage.work && plan != Protocol.steady;
+  bool get monitoring => plan == Protocol.monitor;
+  int? get averageBpm => work == 0 ? null : (totalBpm / work).round();
+  bool get hard => phase.stage == Stage.work && plan != Protocol.steady && !monitoring;
   late final _effort = workTarget(plan, maxHr, ceiling);
   late final _easy = workTarget(Protocol.steady, maxHr, ceiling);
   int get low => (hard ? _effort : _easy).low;
@@ -202,7 +231,9 @@ class AerobicSession {
   int _belowSeconds = 0;
 
   Cue cue(int bpm, {bool cautious = false}) {
-    if ((ceiling != null && bpm >= ceiling!) || incompatible) return Cue.ease;
+    if (ceiling != null && bpm >= ceiling!) return Cue.ease;
+    if (monitoring) return Cue.hold;
+    if (incompatible) return Cue.ease;
     if (phase.stage == Stage.recover && bpm > recoveryLimit && remaining <= 10) return Cue.extend;
     if (bpm > high) return Cue.ease;
     if (phase.stage != Stage.work) return Cue.settle;
@@ -228,14 +259,16 @@ class AerobicSession {
   // One tick per observed second. Missing signal pauses the caller.
   void tick(int bpm) {
     if (done) return;
-    zones[HeartZones.zone(bpm, maxHr)]++;
+    final zone = HeartZones.zone(bpm, maxHr);
+    zones[zone]++;
     if (phase.stage == Stage.work) {
       _belowSeconds = bpm < low && bpm * 2 >= maxHr ? _belowSeconds + 1 : 0;
       work++;
       totalBpm += bpm;
       peak = math.max(peak, bpm);
-      if (bpm >= low && bpm <= high) target++;
-      if (bpm > high) above++;
+      // Free monitoring describes time in and above Z2 without prescribing a pace.
+      if (monitoring ? zone == 2 : bpm >= low && bpm <= high) target++;
+      if (monitoring ? zone > 2 : bpm > high) above++;
     } else if (phase.stage == Stage.recover) {
       recovery++;
       if (elapsed >= phase.seconds) extension++;
@@ -250,14 +283,14 @@ class AerobicSession {
       extra += 30;
       return;
     }
-    if (phase.stage == Stage.work && phases[index + 1].stage == Stage.cool) endPulse = bpm;
+    if (phase.stage == Stage.work && !monitoring && phases[index + 1].stage == Stage.cool) endPulse = bpm;
     index++;
     elapsed = extra = 0;
   }
 
   AerobicLog report(DateTime now, {int? rpe}) => AerobicLog(now, plan.name, List.of(zones),
       cardio: sport == null || work == 0 ? null : CardioReport(sport!, maxHr, resting, ceiling,
-          work, target, above, (totalBpm / work).round(), peak, recovery, extension, interrupted, rpe,
+          work, target, above, averageBpm!, peak, recovery, extension, interrupted, rpe,
           resistance: sport == Sport.indoorBike ? resistance : null),
       first: first, second: second, rounds: phases.where((p) => p.stage == Stage.work).length);
 }

@@ -4,7 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymmane/l10n/sovereign_locale.dart';
 import 'package:gymmane/screens/vo2_screen.dart';
 import 'package:gymmane/services/heart_zones.dart';
+import 'package:gymmane/services/local_store.dart';
 import 'package:gymmane/services/vo2_coach.dart';
+import 'package:gymmane/state/fit_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('Z2 work bounds agree with recorded zones for every supported HRmax', () {
@@ -20,7 +23,7 @@ void main() {
   });
 
   test('steady cues wait for sustained low HR and never chase a dip or warm-up', () {
-    for (final sport in [Sport.run, Sport.indoorBike]) {
+    for (final sport in Sport.values) {
       final s = AerobicSession(Protocol.steady, 15, 180, 118, null, sport: sport);
       while (s.phase.stage == Stage.warm) {
         expect(s.cue(104), Cue.settle);
@@ -44,6 +47,52 @@ void main() {
       expect(s.cue(104), Cue.settle);
       expect(s.target, 2);
     }
+  });
+
+  test('free sessions start immediately and retain only measured cardio metrics per sport', () {
+    final now = DateTime(2026, 12, 18);
+    for (final sport in [Sport.jumpRope, Sport.rowing, Sport.airBike]) {
+      final s = AerobicSession(Protocol.monitor, 1, 180, 145, null, sport: sport, resistance: 7);
+      expect(s.phase.stage, Stage.work);
+      expect(s.averageBpm, isNull);
+      for (final pulse in [90, 110, 120, 130]) {
+        s.tick(pulse);
+        expect(s.cue(pulse), Cue.hold);
+      }
+      expect(s.cue(145), Cue.ease);
+      expect(s.averageBpm, 113);
+      expect(s.peak, 130);
+      final row = s.report(now, rpe: 4).json();
+      final log = AerobicLog.decode([row]).single;
+      expect(log.seconds, 4);
+      expect(log.zones, [0, 1, 2, 1, 0, 0]);
+      expect(log.cardio!.sport, sport);
+      expect(log.cardio!.inTarget, 2);
+      expect(log.cardio!.above, 1);
+      expect(log.cardio!.average, 113);
+      expect(log.cardio!.peak, 130);
+      expect(log.cardio!.rpe, 4);
+      expect(log.cardio!.resistance, isNull);
+      expect(log.first, isNull);
+      expect(log.second, isNull);
+      expect(AerobicLog.decode([
+        {...row, 'zones': [0, 1, 1, 2, 0, 0]},
+        {...row, 'zones': [0, 901, 2, 1, 0, 0]},
+        {...row, 'first': 20},
+        {...row, 'cardio': null},
+      ]), isEmpty);
+    }
+  });
+
+  test('a two-hour recording completes once and fits the existing backup bounds', () {
+    final s = AerobicSession(Protocol.monitor, 1, 180, null, 60, sport: Sport.rowing);
+    for (var i = 0; i <= 7200; i++) { s.tick(120); }
+    expect(s.done, isTrue);
+    final log = AerobicLog.decode([s.report(DateTime(2026)).json()]).single;
+    expect(log.seconds, 7200);
+    expect(log.zones[2], 7200);
+    expect(log.cardio!.work, 7200);
+    expect(log.cardio!.recovery, 0);
   });
 
   test('4x4 has three recoveries and a 40 minute schedule', () {
@@ -170,6 +219,107 @@ void main() {
     expect(advice(Sport.indoorBike, 4), Advice.baseline);
     expect(advice(Sport.indoorBike, 3), Advice.longer);
   });
+
+  for (final (sport, label) in [
+    (Sport.jumpRope, 'Sărit coarda'),
+    (Sport.rowing, 'Aparat de vâslit'),
+    (Sport.airBike, 'AirBike'),
+  ]) {
+    testWidgets('$label shows live Polar metrics and saves only active seconds', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await Store.instance.init();
+      fit.resetAllData();
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final previous = SovereignLocale.mode;
+      SovereignLocale.setMode('ro');
+      addTearDown(() => SovereignLocale.setMode(previous));
+      const channel = MethodChannel('gymmane/sovereign-heart');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final spoken = <String>[];
+      var bpm = 114;
+      var age = 100;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'speakCoach') spoken.add(call.arguments as String);
+        if (call.method == 'status') {
+          return {'state': 'connected', 'bpm': bpm, 'hrMax': 180, 'ceiling': 140, 'sampleAgeMs': age};
+        }
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> advance(int seconds) async {
+        await tester.pump(Duration(seconds: seconds));
+        await tester.pump();
+      }
+
+      await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
+      await tester.pump();
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Monitorizare liberă')).selected, isTrue);
+      expect(find.text('Treaptă de efort · opțional'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Începe'), 270);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Începe'));
+      // Paint the controls without advancing the recording clock.
+      await tester.pump();
+      await tester.tap(find.byTooltip('Voce offline'));
+      await tester.pump();
+      await tester.pump();
+      expect(spoken.last, 'Zona 2');
+      expect(find.text('63% HRmax'), findsOneWidget);
+      expect(find.text('Puls mediu').hitTestable(), findsOneWidget);
+      expect(find.text('Puls maxim').hitTestable(), findsOneWidget);
+      expect(find.text('Rămas din etapă'), findsNothing);
+      await advance(12);
+      bpm = 132;
+      await advance(4);
+      expect(spoken.last, 'Zona 3');
+      expect(find.text('119'), findsOneWidget);
+      expect(find.text('132'), findsNWidgets(2));
+      expect(find.text('0:16'), findsOneWidget);
+      expect(find.text('0:12'), findsNWidgets(2));
+      if (sport == Sport.jumpRope) {
+        await tester.tap(find.text('Pauză'));
+      } else if (sport == Sport.rowing) {
+        age = 2501;
+      } else {
+        bpm = 140;
+      }
+      await advance(5);
+      expect(find.text('În pauză'), findsOneWidget);
+      expect(find.text('0:16'), findsOneWidget);
+      if (sport != Sport.jumpRope) {
+        expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+      }
+      if (sport == Sport.airBike) {
+        bpm = 120;
+        await advance(3);
+        expect(find.text('0:16'), findsOneWidget);
+        await tester.tap(find.text('Reia'));
+        await tester.pump();
+        await advance(2);
+        await tester.tap(find.text('Pauză'));
+        await tester.pump();
+      }
+      final z2 = sport == Sport.airBike ? 14 : 12;
+      await tester.tap(find.text('Încheie și salvează').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Timp în Z2 · 0:$z2'), findsWidgets);
+      await tester.tap(find.text('Omite'));
+      await tester.pumpAndSettle();
+      final saved = fit.aerobicLogs.single;
+      expect(saved.cardio!.sport, sport);
+      expect(saved.cardio!.interrupted, sport != Sport.jumpRope);
+      expect(saved.zones, [0, 0, z2, 4, 0, 0]);
+      expect(saved.seconds, z2 + 4);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('Polar disconnect suspends a session until manual resume', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
