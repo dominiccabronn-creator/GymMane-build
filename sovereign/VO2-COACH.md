@@ -2,9 +2,18 @@
 
 Open the Sovereign heart screen, connect a Polar sensor and save your personal HRmax. Optionally enter a pulse alert ceiling and complete today's check-in. Select **VO₂max Coach**. The coach reads the existing BLE heart channel. It does not start a separate raw recording. Keep the coach in the foreground. Start and resume require a connected sensor and live pulse.
 
-## Programmes
+## Jump rope, rowing machine and AirBike
 
-All sessions include ten minutes of warm-up and five minutes of cool-down. Targets are percentages of configured HRmax, capped below the personal alert threshold. They are training references, not medical limits.
+1. In **VO₂max Coach**, choose **Jump rope**, **Rowing machine** or **AirBike**. In Romanian, open **Antrenor VO₂max** and select **Sărit coarda**, **Aparat de vâslit** or **AirBike**.
+2. Leave **Free monitoring** selected and tap **Start** when ready. The timer begins immediately. Warm up and cool down at your own pace. For guided work, select **Zone 2** or an interval programme before starting.
+3. Keep the screen open. The live view shows pulse, percentage of configured HRmax, current zone, active time, average and peak HR, time in Z2 and time in each zone. Optional offline voice announces zone changes with at least 12 seconds between routine cues. The personal ceiling and signal checks still pause the timer.
+4. Tap **Pause → Finish and save** (**Pauză → Încheie și salvează**) after at least one measured second. You can save the recorded portion even after losing contact with Polar. To continue a set after a break, tap **Resume**. Paused time is excluded. The app saves the session automatically at two hours of active monitoring.
+
+The Bluetooth heart-rate channel supplies pulse. It cannot count jumps, strokes or pedal revolutions, measure machine distance or watts, or control resistance. Each activity has its own weekly Z2 total, including separate totals for AirBike and Indoor bike. Free sessions have no prescribed pace, recovery test or progression suggestion. Their JSON fields `targetSec` and `aboveSec` represent time in Z2 and in Z3–Z5 respectively.
+
+## Guided programmes
+
+Guided programmes include ten minutes of warm-up and five minutes of cool-down. Targets are percentages of configured HRmax, capped below the personal alert threshold. They are training references rather than medical limits.
 
 | Session | Work | Active recovery | Work target |
 | --- | --- | --- | --- |
@@ -14,7 +23,7 @@ All sessions include ten minutes of warm-up and five minutes of cool-down. Targe
 | Zone 2 | 10–60 minutes | None | 60% to below 70% |
 | Progressive | 90 seconds | 90 seconds | 75–85% |
 
-The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4 schedule. The other presets, recovery rules and round suggestions are software heuristics. Choose running, cycling or indoor magnetic cycling in Coach. Opt into a five-minute extension for steady sessions or one additional round for adjustable intervals. The suggestion compares the two latest sessions in the same sport and protocol within 42 days, at least 12 hours apart, with matching dose and HR limits. It checks perceived effort, interruptions, time above target, extended recovery and the pulse drop at 60 seconds. Steady efforts also require at least 70% of work time in target. These are conservative software heuristics. The 4 × 4 structure stays fixed. The current daily readiness check can restrict hard sessions. Short intervals do not prompt an increase based on low pulse.
+The [NTNU CERG reference](https://www.ntnu.edu/cerg/advice) describes the 4 × 4 schedule. The other presets, recovery rules and round suggestions are software heuristics. All six activities support guided programmes. Opt into a five-minute extension for steady sessions or one additional round for adjustable intervals. The suggestion compares the two latest sessions in the same sport and protocol within 42 days, at least 12 hours apart, with matching dose and HR limits. It checks perceived effort, interruptions, time above target, extended recovery and the pulse drop at 60 seconds. Steady efforts also require at least 70% of work time in target. These are conservative software heuristics. The 4 × 4 structure stays fixed. The current daily readiness check can restrict hard sessions. Short intervals do not prompt an increase based on low pulse.
 
 Recovery uses the upper end of zone 2, lowered to the midpoint between resting pulse and HRmax when that is lower. The app adds up to three 30-second extensions, then waits for recovery and manual resume. Loss of signal, a personal ceiling alert or a background transition pauses the session. The Android voice option requires an installed offline voice in the current Sovereign language. The screen remains the primary guide.
 
@@ -38,15 +47,16 @@ The coach checks the sensor once per second. It pauses on a missing pulse, a sam
 
 ## Data
 
-Completed sessions contribute zone seconds and active cool-down heart rate drops at 60 and 120 seconds relative to the final work pulse. Interrupting cool-down suppresses remaining recovery measurements. Z0 covers readings below 50%. The 7-day and 30-day totals compare consecutive rolling periods. Stopping early discards the Coach report. Reports use the existing app persistence and backup path under vo2Coach, capped at 365 entries including walk tests. Delete individual records in the history. Existing Polar recordings are separate.
+Saved sessions contribute zone seconds. Guided sessions also record active cool-down heart rate drops at 60 and 120 seconds relative to the final work pulse. Interrupting cool-down suppresses remaining recovery measurements. Z0 covers readings below 50%. The 7-day and 30-day totals compare consecutive rolling periods. **Stop without saving** discards the Coach report. Reports use the existing app persistence and backup path under vo2Coach, capped at 365 entries including walk tests. Delete individual records in the history. Existing Polar recordings are separate.
 
 The optional [Rockport field test](https://pubmed.ncbi.nlm.nih.gov/3600239/) uses the [relative equation](https://my.usiouxfalls.edu/ICS/icsfs/Rockport_Test.pdf). Confirm the profile and manually enter a measured, level, one-mile brisk walk time and finishing heart rate. The calculator limits use to ages 30–69. It stores the estimate and date, not the input form. A change in the estimate can reflect test conditions. Ordinary training sessions never generate a VO₂max value.
 
-The last seven days show minutes in zone 2 for the selected activity. The JSON export contains all labelled running and cycling reports, including configured HR limits, resting pulse when available and optional RPE. Older unlabelled entries remain in overall totals. For weight management the coach highlights consistent aerobic activity at a conversational pace. See [CDC guidance](https://www.cdc.gov/healthy-weight-growth/physical-activity/index.html).
+The last seven days show time in zone 2 for the selected activity. The JSON export contains labelled reports for all six activities, including configured HR limits, resting pulse when available and optional RPE. Older unlabelled entries remain in overall totals. For weight management the coach highlights consistent aerobic activity at a conversational pace. See [CDC guidance](https://www.cdc.gov/healthy-weight-growth/physical-activity/index.html).
 
 ## Android review
 
 - Exercise both languages with and without a local TTS voice. Check that alerts override phase cues.
+- Record a short free set for each new activity. Pause, save and verify the activity, elapsed time, mean, peak and zone breakdown in local history.
 - Confirm that disconnect, screen lock and exceeding the ceiling pause the timer. Verify explicit resume.
 - On a stationary device, test loss of contact and a power cycle with and without raw recording. Confirm the coach drops stale readings, preserves work time, and only offers a manual retry when the connection is idle.
 - Check the running and indoor bike prompts on either side of the displayed limits, including a ceiling that cuts into Zone 2. Use synthetic values for threshold checks.
