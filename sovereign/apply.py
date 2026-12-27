@@ -45,17 +45,23 @@ java_package = "android/app/src/main/java/com/gymmane/app/"
 copy("android/PolarFrame.java", java_package + "PolarFrame.java")
 copy("flutter/sovereign_heart_screen.dart", "lib/screens/sovereign_heart_screen.dart")
 copy("flutter/heart_zones.dart", "lib/services/heart_zones.dart")
+copy("flutter/polar_pulse.dart", "lib/services/polar_pulse.dart")
 copy("flutter/sovereign_locale.dart", "lib/l10n/sovereign_locale.dart")
 copy("flutter/sovereign_copy.dart", "lib/l10n/sovereign_copy.dart")
 copy("flutter/sovereign_intelligence_copy.dart", "lib/l10n/sovereign_intelligence_copy.dart")
 copy("flutter/sovereign_ui.dart", "lib/widgets/sovereign_ui.dart")
 copy("flutter/heart_zones_test.dart", "test/heart_zones_test.dart")
+copy("flutter/polar_pulse_test.dart", "test/polar_pulse_test.dart")
 
 main = k + "MainActivity.kt"
 replace(main, 'class MainActivity : FlutterActivity() {',
         'class MainActivity : FlutterActivity() {\n    private var sovereignHeart: SovereignHeartBridge? = null')
 replace(main, '        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))',
-        '        sovereignHeart = SovereignHeartBridge.get(this).also { it.attach(this, MethodChannel(messenger, "gymmane/sovereign-heart")) }\n        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))')
+        '''        sovereignHeart = SovereignHeartBridge.get(this).also {
+            it.attach(this, MethodChannel(messenger, "gymmane/sovereign-heart"),
+                io.flutter.plugin.common.EventChannel(messenger, "gymmane/sovereign-pulse"))
+        }
+        HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))''')
 replace(main, '        WatchLinkBridge.detach()', '        sovereignHeart?.detach()\n        sovereignHeart = null\n        WatchLinkBridge.detach()')
 replace(main, '        NfcBridge.pause(this)', '        sovereignHeart?.pause()\n        NfcBridge.pause(this)')
 replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';\nimport '../l10n/sovereign_copy.dart';\nimport '../widgets/sovereign_ui.dart';")

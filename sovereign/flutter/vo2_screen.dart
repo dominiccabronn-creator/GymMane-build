@@ -11,6 +11,7 @@ import '../l10n/sovereign_polar_copy.dart';
 import '../services/file_share.dart';
 import '../services/heart_zones.dart';
 import '../services/polar_analytics.dart';
+import '../services/polar_pulse.dart';
 import '../services/screen_awake.dart';
 import '../services/vo2_coach.dart';
 import '../state/fit_state.dart';
@@ -118,7 +119,9 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   bool cautionConfirmed = false;
   final List<int> liveTrace = [];
   _TimerOnlySession? timerSession;
-  int? bpm, maximum, ceiling;
+  int? maximum, ceiling;
+  late final _pulse = PolarPulse(_onPulse, isCoaching: () => session != null);
+  int? get bpm => _pulse.bpm;
   Sport sport = Sport.run;
   int? resistance;
   bool get indoor => sport == Sport.indoorBike;
@@ -203,6 +206,18 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   int? lastZone;
   int lastSpeech = -30;
   bool get running => session != null && !paused;
+
+  // Repaint BPM, zone and guidance on each change. Only the session timer
+  // advances elapsed time, summaries and the one-sample-per-second trace.
+  void _onPulse() {
+    if (!mounted || !foreground) return;
+    if (running) {
+      final warning = _warning();
+      if (warning != null) _pause(warning);
+    }
+    setState(() {});
+  }
+
   bool get tired => fit.readinessFor(DateTime.now())?.cautious ?? false;
   bool get symptoms => fit.readinessFor(DateTime.now())?.symptoms ?? false;
   int get dose => manualDose ?? switch (plan) {
@@ -226,7 +241,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     foreground = state == AppLifecycleState.resumed;
     generation++;
     if (!foreground) {
-      bpm = null;
+      _pulse.stop();
       if (running) _pause(_p('Aplicație în fundal', 'App in background'));
       if (timerSession != null && !timerSession!.paused) {
         _releaseScreen();
@@ -240,6 +255,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _pulse.stop();
     timer.cancel();
     if (running || (timerSession != null && !timerSession!.paused)) _releaseScreen();
     WidgetsBinding.instance.removeObserver(this);
@@ -479,7 +495,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       polling = false;
     }
     if (!mounted || token != generation || !foreground) return;
-    final pulse = data?['bpm'], max = data?['hrMax'], limit = data?['ceiling'];
+    final max = data?['hrMax'], limit = data?['ceiling'];
     sensorState = data?['state']?.toString();
     btPermission = data?['permission'] != false;
     btEnabled = data?['enabled'] != false;
@@ -496,11 +512,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
             },
       ];
     }
-    final age = data?['sampleAgeMs'];
-    // Live coaching enforces strict 2.5s freshness; setup uses 5s matching bridge status.
-    final maxAge = session != null ? 2500 : 5000;
-    final fresh = age == null || (age is int && age >= 0 && age <= maxAge);
-    bpm = sensorState == 'connected' && fresh && pulse is int && pulse >= 20 && pulse <= 250 ? pulse : null;
+    _pulse.updateStatus(data);
     maximum = max is int && max >= 100 && max <= 250 ? max : null;
     ceiling = limit is int && limit > 0 ? limit : null;
 

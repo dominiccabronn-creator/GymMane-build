@@ -1,13 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymmane/l10n/sovereign_copy.dart';
 import 'package:gymmane/l10n/sovereign_locale.dart';
+import 'package:gymmane/l10n/sovereign_polar_copy.dart';
 import 'package:gymmane/models/daily_readiness.dart';
+import 'package:gymmane/screens/sovereign_heart_screen.dart';
 import 'package:gymmane/screens/vo2_screen.dart';
 import 'package:gymmane/services/heart_zones.dart';
 import 'package:gymmane/services/local_store.dart';
 import 'package:gymmane/services/vo2_coach.dart';
 import 'package:gymmane/state/fit_state.dart';
+import 'package:gymmane/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -438,6 +444,68 @@ void main() {
     expect(find.text('Reia').hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final delayed in ['status', 'history']) {
+    testWidgets('late Polar $delayed preserves HRmax input through save and Coach start', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await Store.instance.init();
+      fit.resetAllData();
+      tester.view.physicalSize = const Size(540, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final previous = SovereignLocale.mode;
+      SovereignLocale.setMode('ro');
+      addTearDown(() => SovereignLocale.setMode(previous));
+
+      const channel = MethodChannel('gymmane/sovereign-heart');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final pending = Completer<void>();
+      int? maximum = delayed == 'status' ? 170 : null;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == delayed) await pending.future;
+        if (call.method == 'status') {
+          return {
+            'state': 'connected', 'bpm': 111, 'sampleAgeMs': 100,
+            'hrMax': maximum, 'ceiling': 145, 'permission': true, 'enabled': true, 'supported': true,
+          };
+        }
+        if (call.method == 'setHrMax') maximum = call.arguments['value'] as int;
+        if (call.method == 'checkins' || call.method == 'history') return [];
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      Future<void> reveal(Finder target, double delta) async {
+        await tester.scrollUntilVisible(target, delta, scrollable: find.byType(Scrollable).first);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(MaterialApp(theme: AppTheme.dark, home: const SovereignHeartScreen()));
+      await tester.pumpAndSettle();
+      final field = find.widgetWithText(TextField, SovereignPolarCopy.hrMaxCoachLabel);
+      await reveal(field, 260);
+      await tester.enterText(field, '182');
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).controller!.text, '182');
+      expect(find.text(SovereignPolarCopy.unsavedHint), findsOneWidget);
+      final save = find.text(SovereignCopy.saveHrMax);
+      await reveal(save, 160);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(maximum, 182);
+      expect(find.text(SovereignPolarCopy.unsavedHint), findsNothing);
+      await reveal(find.text(vo2CoachTitle), -260);
+      await tester.tap(find.text(vo2CoachTitle));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('HRmax 182'), findsOneWidget);
+      await reveal(find.text('Începe'), 260);
+      await tester.tap(find.text('Începe'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pauză').hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 
   testWidgets('missing HRmax and ceiling conflict on Norwegian 4x4 can be resolved inline', (tester) async {
     SharedPreferences.setMockInitialValues({});
