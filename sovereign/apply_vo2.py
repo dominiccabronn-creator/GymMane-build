@@ -26,18 +26,17 @@ for src, dst in [
     shutil.copyfile(source / src, root / dst)
 
 bridge = native + "SovereignHeartBridge.kt"
-edit(bridge, '    fun attach(activity: Activity, channel: MethodChannel) {',
+edit(bridge, '    fun attach(',
      '''    private val coachVoice = AerobicVoice(context)
 
-    fun attach(activity: Activity, channel: MethodChannel) {''')
+    fun attach(''')
 edit(bridge, '                    "status" -> result.success(status())',
      '''                    "status" -> result.success(status())
                     "prepareCoach" -> coachVoice.prepare(call.arguments as String, result)
                     "speakCoach" -> result.success(coachVoice.say(call.arguments as String))
                     "silenceCoach" -> { coachVoice.silence(); result.success(true) }
                     "closeCoach" -> { coachVoice.close(); result.success(true) }''')
-edit(bridge, '    fun detach() { if (recording == null) disconnect() }',
-     '    fun detach() { coachVoice.close(); if (recording == null) disconnect() }')
+edit(bridge, '    fun detach() {', '    fun detach() {\n        coachVoice.close()')
 edit("android/app/src/main/AndroidManifest.xml", "    <queries>",
      '''    <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>''')

@@ -5,6 +5,14 @@ import 'sovereign_locale.dart';
 class SovereignPolarCopy {
   static String _p(String ro, String en) => SovereignLocale.pick(ro, en);
 
+  static String pulseInterval(int ms) {
+    final seconds = (ms / 1000).toStringAsFixed(1);
+    return _p(
+      'Interval între citiri Bluetooth · ${seconds.replaceAll('.', ',')} s',
+      'Time between Bluetooth readings · $seconds s',
+    );
+  }
+
   // --- HRV (RMSSD) ---
   static String get hrvTitle => _p('HRV · RMSSD de dimineață', 'HRV · Morning RMSSD');
   static String get saveRmssdToday => _p('Salvează RMSSD în Evaluarea de azi', 'Save RMSSD to today’s check-in');

@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.os.SystemClock
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
 import java.io.File
@@ -53,6 +54,10 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var bpm: Int? = null
     private var battery: Int? = null
     private var lastSample = 0L
+    private var pulseIntervalMs: Long? = null
+    private var pulseSeq = 0L
+    private var pulseChannel: EventChannel? = null
+    private var pulseSink: EventChannel.EventSink? = null
     @Volatile private var recording: Long? = null
     @Volatile private var startElapsed = 0L
     private var count = 0
@@ -123,7 +128,17 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         return file
     }
 
-    fun attach(activity: Activity, channel: MethodChannel) {
+    fun attach(activity: Activity, channel: MethodChannel, pulses: EventChannel) {
+        pulseChannel = pulses
+        pulses.setStreamHandler(object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                pulseSink = events
+                // Cover any packet received between the first status call and listen.
+                events.success(pulseSnapshot())
+            }
+
+            override fun onCancel(arguments: Any?) { pulseSink = null }
+        })
         channel.setMethodCallHandler { call, result ->
             try {
                 when (call.method) {
@@ -280,12 +295,30 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
-    private fun status(): Map<String, Any?> = mapOf(
+    private fun pulseSnapshot(): Map<String, Any?> {
+        val age = bpm?.let { SystemClock.elapsedRealtime() - lastSample }
+        return mapOf(
+            "pulseSeq" to pulseSeq,
+            "pulseIntervalMs" to pulseIntervalMs,
+            "bpm" to bpm.takeIf { age != null && age in 0L..5000L },
+            "sampleAgeMs" to age
+        )
+    }
+
+    // Called on Main. Never make BLE recording depend on a Flutter listener.
+    private fun publishPulse(value: Int?) {
+        if (value == null) pulseIntervalMs = null
+        bpm = value
+        pulseSeq++
+        pulseSink?.let { sink ->
+            runCatching { sink.success(pulseSnapshot()) }.onFailure { pulseSink = null }
+        }
+    }
+
+    private fun status(): Map<String, Any?> = pulseSnapshot() + mapOf(
         "supported" to (Build.VERSION.SDK_INT >= 31 && adapter != null),
         "permission" to allowed(), "enabled" to (allowed() && adapter?.isEnabled == true),
         "state" to state, "reconnecting" to (state == "reconnecting"), "error" to error,
-        "bpm" to bpm.takeIf { SystemClock.elapsedRealtime() - lastSample <= 5000 },
-        "sampleAgeMs" to bpm?.let { SystemClock.elapsedRealtime() - lastSample },
         "battery" to battery,
         "verityStreams" to (state == "connected" && (names[lastDevice?.address] ?: settings.getString("lastDeviceName", null))?.contains("Verity", true) == true &&
             gatt?.getService(VerityStreams.service) != null),
@@ -334,7 +367,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         val old = gatt; gatt = null
         runCatching { old?.disconnect() }
         runCatching { old?.close() }
-        bpm = null
+        publishPulse(null)
     }
 
     private fun scheduleReconnect(message: String) {
@@ -418,7 +451,12 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     fun pause() { if (recording == null && scanning) { stopScan(); state = "idle" } }
-    fun detach() { if (recording == null) disconnect() }
+    fun detach() {
+        pulseSink = null
+        pulseChannel?.setStreamHandler(null)
+        pulseChannel = null
+        if (recording == null) disconnect()
+    }
     fun active(): Boolean = recording != null
     fun serviceEnded() { if (recording != null) disconnect() }
 
@@ -535,11 +573,13 @@ class SovereignHeartBridge private constructor(private val context: Context) {
         val hr = decodeHr(packet)
         val received = SystemClock.elapsedRealtime()
         main.post {
-            if (gatt !== g || closed || state != "connected") return@post
+            if (gatt !== g || closed || state != "connected" || received < lastSample) return@post
+            // Arrival spacing on Android, independent of Flutter polling and wall-clock changes.
+            pulseIntervalMs = if (bpm != null && hr != null) received - lastSample else null
             // A no-contact or invalid notification invalidates the displayed pulse immediately.
-            bpm = hr
-            if (hr == null) return@post
             lastSample = received
+            publishPulse(hr)
+            if (hr == null) return@post
             val id = recording ?: return@post
             val elapsed = lastSample - startElapsed
             if (elapsed < 0) return@post

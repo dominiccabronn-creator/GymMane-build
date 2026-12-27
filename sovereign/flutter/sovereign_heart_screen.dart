@@ -10,6 +10,7 @@ import '../models/daily_readiness.dart';
 import '../services/file_share.dart';
 import '../services/heart_zones.dart';
 import '../services/polar_analytics.dart';
+import '../services/polar_pulse.dart';
 import '../state/fit_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sovereign_hr_chart.dart';
@@ -24,6 +25,9 @@ class SovereignHeartScreen extends StatefulWidget {
 class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     with WidgetsBindingObserver {
   static const _channel = MethodChannel('gymmane/sovereign-heart');
+  late final _pulse = PolarPulse(() {
+    if (mounted && ModalRoute.isCurrentOf(context) != false) setState(() {});
+  });
   Map<dynamic, dynamic> _status = {};
   List<dynamic> _history = [], _checkins = [];
   Timer? _timer;
@@ -56,7 +60,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
 
   void _startTimer() {
     _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
-      // The foreground coach polls the same BLE channel once per second.
+      // Refresh connection and recorder details independently of live BPM.
       if (!_busy && ModalRoute.isCurrentOf(context) != false) unawaited(_refresh());
     });
   }
@@ -64,6 +68,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _pulse.stop();
       _timer?.cancel();
       _timer = null;
     } else if (mounted) {
@@ -75,6 +80,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pulse.stop();
     _timer?.cancel();
     _maxHr.dispose();
     _ceiling.dispose();
@@ -101,6 +107,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
       final status =
           await _channel.invokeMapMethod<dynamic, dynamic>('status') ?? {};
       if (!mounted) return;
+      if (_timer != null) _pulse.updateStatus(status);
       final ended = _status['recording'] == true && status['recording'] != true;
       setState(() {
         _status = status;
@@ -470,6 +477,8 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
           builder: (context) {
             final gc = sovereignColors(context);
             final connected = _status['state'] == 'connected';
+            final bpm = _pulse.bpm;
+            final interval = _pulse.intervalMs;
             final recording = _status['recording'] == true;
             final stream = _status['stream'] as Map? ?? {};
             final values = stream['latest'] as List? ?? [];
@@ -508,14 +517,14 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${_v(_status['bpm'])} bpm',
+                        '${_v(bpm)} bpm',
                         style: sovereignNumStyle(34, color: gc.text),
                       ),
-                      if (_hrMax != null && _status['bpm'] is int) ...[
+                      if (_hrMax != null && bpm != null) ...[
                         const SizedBox(height: 6),
                         SovereignBadge(
                           text:
-                              '${SovereignCopy.zone}${fit.heartZoneConfig.zoneFor(_status['bpm'] as int, _hrMax!)}',
+                              '${SovereignCopy.zone}${fit.heartZoneConfig.zoneFor(bpm, _hrMax!)}',
                           color: gc.accent,
                         ),
                       ],
@@ -616,13 +625,15 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Expanded(
-                            child: Text(
-                              '${SovereignCopy.state}${_v(_status['state'])}',
-                              style: AppTheme.s(13, color: gc.textSecondary),
-                            ),
+                          Text(
+                            '${SovereignCopy.state}${_v(_status['state'])}',
+                            style: AppTheme.s(13, color: gc.textSecondary),
                           ),
                           if (connected)
                             SovereignBadge(
@@ -632,6 +643,13 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                             ),
                         ],
                       ),
+                      if (connected && interval != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          SovereignPolarCopy.pulseInterval(interval),
+                          style: AppTheme.s(12.5, color: gc.textSecondary),
+                        ),
+                      ],
                       if (!connected && !recording && devices.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         for (final d in devices) ...[
@@ -998,7 +1016,7 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
                       ),
                       const SizedBox(height: 14),
                       TextButton.icon(
-                        onPressed: connected && _status['bpm'] is int ? _captureResting : null,
+                        onPressed: connected && bpm != null ? _captureResting : null,
                         icon: const Icon(Icons.monitor_heart_outlined),
                         label: Text(SovereignCopy.useSensor),
                       ),

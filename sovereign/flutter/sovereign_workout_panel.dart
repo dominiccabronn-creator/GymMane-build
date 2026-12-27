@@ -10,6 +10,7 @@ import '../models/live_session.dart';
 import '../models/workout.dart';
 import '../services/heart_coach.dart';
 import '../services/heart_zones.dart';
+import '../services/polar_pulse.dart';
 import '../services/smart_rest_advisor.dart';
 import '../services/sovereign_workout_link.dart';
 import '../state/fit_state.dart';
@@ -35,6 +36,11 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
   Timer? _timer;
   Timer? _workUiTick;
   final ValueNotifier<int> _sheetTick = ValueNotifier<int>(0);
+  late final _pulse = PolarPulse(() {
+    if (!mounted) return;
+    setState(() {});
+    _bumpSheet();
+  });
   Map<dynamic, dynamic> _status = {};
   Map<dynamic, dynamic>? _window;
   Map<dynamic, dynamic>? _recovery;
@@ -134,6 +140,7 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _pulse.stop();
       _timer?.cancel();
       _timer = null;
       if (_timedSet != null && mounted) setState(_cancelTiming);
@@ -147,6 +154,7 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pulse.stop();
     _timer?.cancel();
     _workUiTick?.cancel();
     _workWatch.stop();
@@ -159,7 +167,11 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
     _polling = true;
     try {
       final status = await SovereignWorkoutLink.status();
-      if (!mounted || !identical(fit.session, widget.session)) return;
+      if (!mounted || _timer == null || !identical(fit.session, widget.session)) return;
+      // Do not block live BPM on the set/recovery database queries below.
+      _pulse.updateStatus(status);
+      setState(() => _status = status);
+      _bumpSheet();
       await SovereignWorkoutLink.onSensorStatus(widget.session, status);
       if (!mounted) return;
       final window = await SovereignWorkoutLink.setWindow(widget.session);
@@ -167,7 +179,6 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
           await SovereignWorkoutLink.recoveryWindow(widget.session);
       if (mounted) {
         setState(() {
-          _status = status;
           _window = window;
           _recovery = recovery;
           _error = SovereignWorkoutLink.lastError;
@@ -272,7 +283,7 @@ class _SovereignWorkoutPanelState extends State<SovereignWorkoutPanel>
         <SessionSet>[];
     final latest = completed.isEmpty ? null : completed.last;
     final rpe = latest?.rpe;
-    final bpm = _status['bpm'] is int ? _status['bpm'] as int : null;
+    final bpm = _pulse.bpm;
     final ceiling =
         _status['ceiling'] is int ? _status['ceiling'] as int : null;
     final rawHrMax = _status['hrMax'] is int ? _status['hrMax'] as int : null;
@@ -1039,6 +1050,9 @@ class SovereignCircuitHeartPill extends StatefulWidget {
 class _SovereignCircuitHeartPillState extends State<SovereignCircuitHeartPill>
     with WidgetsBindingObserver {
   Timer? _timer;
+  late final _pulse = PolarPulse(() {
+    if (mounted) setState(() {});
+  });
   Map<dynamic, dynamic> _status = {};
   bool _polling = false;
 
@@ -1053,6 +1067,7 @@ class _SovereignCircuitHeartPillState extends State<SovereignCircuitHeartPill>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _pulse.stop();
       _timer?.cancel();
       _timer = null;
     } else if (mounted) {
@@ -1065,6 +1080,7 @@ class _SovereignCircuitHeartPillState extends State<SovereignCircuitHeartPill>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pulse.stop();
     _timer?.cancel();
     super.dispose();
   }
@@ -1074,7 +1090,9 @@ class _SovereignCircuitHeartPillState extends State<SovereignCircuitHeartPill>
     _polling = true;
     try {
       final status = await SovereignWorkoutLink.status();
-      if (mounted) setState(() => _status = status);
+      if (!mounted || _timer == null) return;
+      _pulse.updateStatus(status);
+      setState(() => _status = status);
     } catch (_) {
     } finally {
       _polling = false;
@@ -1085,7 +1103,7 @@ class _SovereignCircuitHeartPillState extends State<SovereignCircuitHeartPill>
   Widget build(BuildContext context) => SovereignLocaleBuilder(
         builder: (context) {
           final gc = sovereignColors(context);
-          final bpm = _status['bpm'] is int ? _status['bpm'] as int : null;
+          final bpm = _pulse.bpm;
           final rawMax = _status['hrMax'] is int ? _status['hrMax'] as int : null;
           final hrMax =
               rawMax != null && rawMax >= 100 && rawMax <= 250 ? rawMax : null;
