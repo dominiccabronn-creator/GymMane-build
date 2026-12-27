@@ -33,7 +33,6 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
   int _energy = 3;
   final _maxHr = TextEditingController();
   final _ceiling = TextEditingController();
-  bool _settingsLoaded = false;
   int? _savedHrMax;
   int? _savedCeiling;
 
@@ -84,35 +83,39 @@ class _SovereignHeartScreenState extends State<SovereignHeartScreen>
     super.dispose();
   }
 
+  // Follow changes saved in Coach, but never replace a draft with a late
+  // initial response. Keep the saved value separate for the unsaved hint.
+  int? _syncLimit(TextEditingController field, int? previous, Object? remote) {
+    final next = remote is int ? remote : null;
+    final untouched = previous == null
+        ? field.text.isEmpty
+        : int.tryParse(field.text) == previous;
+    if (untouched && next != previous) field.text = next?.toString() ?? '';
+    return next;
+  }
+
   Future<void> _refresh({bool all = false}) async {
     if (_polling) return;
     _polling = true;
     try {
       final status =
           await _channel.invokeMapMethod<dynamic, dynamic>('status') ?? {};
+      if (!mounted) return;
       final ended = _status['recording'] == true && status['recording'] != true;
-      final history = all || ended
-          ? await _channel.invokeListMethod<dynamic>('history') ?? []
-          : _history;
+      setState(() {
+        _status = status;
+        _savedHrMax = _syncLimit(_maxHr, _savedHrMax, status['hrMax']);
+        _savedCeiling = _syncLimit(_ceiling, _savedCeiling, status['ceiling']);
+      });
+      if (!all && !ended) return;
+      final history = await _channel.invokeListMethod<dynamic>('history') ?? [];
       final checkins = all
           ? await _channel.invokeListMethod<dynamic>('checkins') ?? []
           : _checkins;
       if (mounted) {
         setState(() {
-          _status = status;
           _history = history;
           _checkins = checkins;
-          final remoteMax = status['hrMax'] is int ? status['hrMax'] as int : null;
-          final remoteCeil = status['ceiling'] is int ? status['ceiling'] as int : null;
-          if (!_settingsLoaded || remoteMax != _savedHrMax) {
-            _maxHr.text = remoteMax?.toString() ?? '';
-            _savedHrMax = remoteMax;
-          }
-          if (!_settingsLoaded || remoteCeil != _savedCeiling) {
-            _ceiling.text = remoteCeil?.toString() ?? '';
-            _savedCeiling = remoteCeil;
-          }
-          _settingsLoaded = true;
         });
       }
     } catch (e) {
