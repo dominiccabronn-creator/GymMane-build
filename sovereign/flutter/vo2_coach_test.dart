@@ -710,20 +710,22 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
     await tester.pumpAndSettle();
 
-    expect(find.text(SovereignPolarCopy.allowBluetooth), findsOneWidget);
-    expect(find.text(SovereignPolarCopy.scanSensors), findsNothing);
+    final allowBtn = find.byIcon(Icons.bluetooth_rounded);
+    final scanBtn = find.byIcon(Icons.bluetooth_searching_rounded);
+    expect(allowBtn, findsOneWidget);
+    expect(scanBtn, findsNothing);
 
-    await tester.ensureVisible(find.text(SovereignPolarCopy.allowBluetooth));
+    await tester.ensureVisible(allowBtn);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(SovereignPolarCopy.allowBluetooth));
+    await tester.tap(allowBtn);
     await tester.pump();
     // Dialog is still open; scan must not unlock prematurely.
-    expect(find.text(SovereignPolarCopy.scanSensors), findsNothing);
+    expect(scanBtn, findsNothing);
 
     dialog.complete(true);
     await tester.pumpAndSettle();
-    expect(find.text(SovereignPolarCopy.allowBluetooth), findsNothing);
-    expect(find.text(SovereignPolarCopy.scanSensors), findsOneWidget);
+    expect(allowBtn, findsNothing);
+    expect(scanBtn, findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
