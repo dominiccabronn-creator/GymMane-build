@@ -670,5 +670,62 @@ void main() {
     expect(fit.aerobicLogs, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('BLE permission waits for native dialog completion and unlocks scan in one tap', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Store.instance.init();
+    fit.resetAllData();
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prev = SovereignLocale.mode;
+    SovereignLocale.setMode('ro');
+    addTearDown(() => SovereignLocale.setMode(prev));
+
+    var granted = false;
+    final dialog = Completer<bool>();
+    const channel = MethodChannel('gymmane/sovereign-heart');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'status') {
+        return {
+          'state': 'idle',
+          'bpm': null,
+          'hrMax': 185,
+          'permission': granted,
+          'enabled': granted,
+          'supported': true,
+        };
+      }
+      if (call.method == 'permission') {
+        final ok = await dialog.future;
+        granted = ok;
+        return ok;
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const MaterialApp(home: Vo2Screen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text(SovereignPolarCopy.allowBluetooth), findsOneWidget);
+    expect(find.text(SovereignPolarCopy.scanSensors), findsNothing);
+
+    await tester.ensureVisible(find.text(SovereignPolarCopy.allowBluetooth));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(SovereignPolarCopy.allowBluetooth));
+    await tester.pump();
+    // Dialog is still open; scan must not unlock prematurely.
+    expect(find.text(SovereignPolarCopy.scanSensors), findsNothing);
+
+    dialog.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text(SovereignPolarCopy.allowBluetooth), findsNothing);
+    expect(find.text(SovereignPolarCopy.scanSensors), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
+
 

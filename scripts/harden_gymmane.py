@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(sys.argv[1]).resolve()
 PROFILE = sys.argv[2] if len(sys.argv) > 2 else 'full'
-if PROFILE not in ('baseline', 'full'):
+if PROFILE not in ('baseline', 'sovereign', 'full'):
     raise SystemExit('Unknown hardening profile')
 EXPECTED = "363ff5e5a56169bdf5335bb75b16c151aa69258f"
 actual = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
@@ -39,8 +39,14 @@ if PROFILE == 'baseline':
 
 # Do not read arbitrary file:// URIs supplied by an exported activity.
 replace(M, '                <data android:scheme="file"/>\n', '')
-replace(K + "MainActivity.kt",
-    '''    private fun readText(uri: Uri): String? = try {
+if PROFILE == 'sovereign':
+    # Preserve the inner stream body so sovereign/apply_stability.py can install BoundedTextImport.
+    replace(K + "MainActivity.kt",
+        '    private fun readText(uri: Uri): String? = try {',
+        '    private fun readText(uri: Uri): String? = if (uri.scheme != "content") null else try {')
+else:
+    replace(K + "MainActivity.kt",
+        '''    private fun readText(uri: Uri): String? = try {
         contentResolver.openInputStream(uri)?.use { stream ->
             val bytes = stream.readBytes()
             if (bytes.size > 2_000_000) null else String(bytes, Charsets.UTF_8)
@@ -48,7 +54,7 @@ replace(K + "MainActivity.kt",
     } catch (e: Exception) {
         null
     }''',
-    '''    private fun readText(uri: Uri): String? = if (uri.scheme != "content") null else try {
+        '''    private fun readText(uri: Uri): String? = if (uri.scheme != "content") null else try {
         contentResolver.openInputStream(uri)?.use { stream ->
             val limit = 2_000_000
             val out = java.io.ByteArrayOutputStream()
@@ -176,6 +182,9 @@ replace(B, '''    private fun list(context: Context, tree: Uri, prefix: String):
         if (!hasAccess(context, tree.toString())) return emptyList()
         val parentId''')
 # read() calls list(), which enforces the same restriction.
+if PROFILE == 'sovereign':
+    print('Applied Sovereign offline hardening (no INTERNET, content-only import, bonded RFCOMM, offline TTS, local-only folder backup).')
+    sys.exit(0)
 
 # Encrypt the primary JSON state at rest with a non-exportable Android
 # Keystore AES-256 key and a fresh GCM nonce per write. Native writes run on

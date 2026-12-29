@@ -63,6 +63,8 @@ replace(main, '        HealthBridge.attach(this, MethodChannel(messenger, Health
         }
         HealthBridge.attach(this, MethodChannel(messenger, HealthBridge.CHANNEL))''')
 replace(main, '        WatchLinkBridge.detach()', '        sovereignHeart?.detach()\n        sovereignHeart = null\n        WatchLinkBridge.detach()')
+replace(main, '        if (HealthBridge.onPermissionResult(requestCode, grantResults)) return',
+        '        if (sovereignHeart?.onPermissionResult(requestCode, grantResults) == true) return\n        if (HealthBridge.onPermissionResult(requestCode, grantResults)) return')
 replace(main, '        NfcBridge.pause(this)', '        sovereignHeart?.pause()\n        NfcBridge.pause(this)')
 replace(settings, "import 'about_screen.dart';", "import 'about_screen.dart';\nimport 'sovereign_heart_screen.dart';\nimport '../l10n/sovereign_copy.dart';\nimport '../widgets/sovereign_ui.dart';")
 replace(settings, "      case 'general':\n        return [",

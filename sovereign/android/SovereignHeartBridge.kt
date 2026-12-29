@@ -58,6 +58,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     private var pulseSeq = 0L
     private var pulseChannel: EventChannel? = null
     private var pulseSink: EventChannel.EventSink? = null
+    private var pendingPermission: MethodChannel.Result? = null
     @Volatile private var recording: Long? = null
     @Volatile private var startElapsed = 0L
     private var count = 0
@@ -144,9 +145,21 @@ class SovereignHeartBridge private constructor(private val context: Context) {
                 when (call.method) {
                     "status" -> result.success(status())
                     "permission" -> {
-                        if (Build.VERSION.SDK_INT >= 31 && !allowed()) activity.requestPermissions(
-                            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT), 5387)
-                        result.success(allowed())
+                        if (Build.VERSION.SDK_INT < 31 || allowed()) {
+                            result.success(allowed())
+                        } else {
+                            pendingPermission?.success(allowed())
+                            pendingPermission = result
+                            try {
+                                activity.requestPermissions(
+                                    arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT),
+                                    PERMISSION_REQUEST
+                                )
+                            } catch (e: Exception) {
+                                pendingPermission = null
+                                result.error("SENSOR_OPERATION", e.message ?: "Permission request failed", null)
+                            }
+                        }
                     }
                     "scan" -> { scan(); result.success(null) }
                     "connect" -> { connect(call.argument<String>("id") ?: ""); result.success(null) }
@@ -451,7 +464,19 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     fun pause() { if (recording == null && scanning) { stopScan(); state = "idle" } }
+    fun onPermissionResult(requestCode: Int, grantResults: IntArray): Boolean {
+        if (requestCode != PERMISSION_REQUEST) return false
+        val pending = pendingPermission
+        pendingPermission = null
+        val granted = grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED } &&
+            allowed()
+        pending?.success(granted)
+        return true
+    }
     fun detach() {
+        pendingPermission?.success(allowed())
+        pendingPermission = null
         pulseSink = null
         pulseChannel?.setStreamHandler(null)
         pulseChannel = null
@@ -764,6 +789,7 @@ class SovereignHeartBridge private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val PERMISSION_REQUEST = 5387
         private var instance: SovereignHeartBridge? = null
         fun get(context: Context): SovereignHeartBridge = instance ?: SovereignHeartBridge(context.applicationContext).also { instance = it }
         // Bluetooth SIG Heart Rate Measurement flags: bit 0 = 16-bit value;
