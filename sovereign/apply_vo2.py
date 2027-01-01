@@ -18,12 +18,36 @@ def edit(path, old, new):
 
 for src, dst in [
     ("flutter/vo2_coach.dart", "lib/services/vo2_coach.dart"),
+    ("flutter/outdoor_gps.dart", "lib/services/outdoor_gps.dart"),
+    ("flutter/outdoor_gps_test.dart", "test/outdoor_gps_test.dart"),
     ("flutter/vo2_screen.dart", "lib/screens/vo2_screen.dart"),
     ("flutter/vo2_coach_test.dart", "test/vo2_coach_test.dart"),
     ("android/AerobicVoice.kt", native + "AerobicVoice.kt"),
+    ("android/OutdoorGpsBridge.kt", native + "OutdoorGpsBridge.kt"),
 ]:
     assert not (root / dst).exists()
     shutil.copyfile(source / src, root / dst)
+
+edit("android/app/src/main/AndroidManifest.xml", "    <queries>",
+     '''    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-feature android:name="android.hardware.location" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
+    <uses-feature android:name="android.hardware.location.network" android:required="false"/>
+    <queries>''')
+main = native + "MainActivity.kt"
+edit(main, 'class MainActivity : FlutterActivity() {',
+     'class MainActivity : FlutterActivity() {\n    private var outdoorGps: OutdoorGpsBridge? = null')
+edit(main, '        val messenger = flutterEngine.dartExecutor.binaryMessenger',
+     '''        val messenger = flutterEngine.dartExecutor.binaryMessenger
+        outdoorGps = OutdoorGpsBridge(this, messenger)''')
+edit(main, '        NfcBridge.resume(this)', '        outdoorGps?.resume()\n        NfcBridge.resume(this)')
+edit(main, '        NfcBridge.pause(this)', '        outdoorGps?.pause()\n        NfcBridge.pause(this)')
+edit(main, '        NfcBridge.detach(this)',
+     '        outdoorGps?.detach()\n        outdoorGps = null\n        NfcBridge.detach(this)')
+edit(main, '        if (HealthBridge.onPermissionResult(requestCode, grantResults)) return',
+     '''        if (outdoorGps?.permissionResult(requestCode) == true) return
+        if (HealthBridge.onPermissionResult(requestCode, grantResults)) return''')
 
 bridge = native + "SovereignHeartBridge.kt"
 edit(bridge, '    fun attach(',
