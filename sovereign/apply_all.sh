@@ -8,7 +8,7 @@ set -euo pipefail
 builder="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="${1:-.}"
 
-python3 "$builder/scripts/harden_gymmane.py" "$target" baseline
+python3 "$builder/scripts/harden_gymmane.py" "$target" sovereign
 
 for patch in \
   apply.py \
