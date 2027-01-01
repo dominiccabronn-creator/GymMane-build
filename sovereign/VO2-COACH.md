@@ -2,6 +2,22 @@
 
 Open the Sovereign heart screen, connect a Polar sensor and save your personal HRmax. Optionally enter a pulse alert ceiling and complete today's check-in. Select **VO₂max Coach**. The coach reads the existing BLE heart channel. It does not start a separate raw recording. Keep the coach in the foreground. Start and resume require a connected sensor and live pulse.
 
+## Outdoor running and cycling with phone GPS
+
+1. Select **Running → Outdoors · GPS** or select **Cycling**, which enables GPS on selection. For Romanian, use **Alergare → Exterior · GPS** or **Bicicletă**. Check the switch before each outing. Leave it off on a treadmill. **Indoor bike**, **AirBike**, **Jump rope** and **Rowing machine** do not use location.
+2. Tap **Allow location** and grant precise location while using the app. If Android only grants approximate location, use **Open settings** to change it. If phone location is off, enable it in settings. Carry the phone with you and wait under open sky.
+3. **GPS ready** (**GPS pregătit**) requires two consecutive fresh satellite fixes with estimated horizontal accuracy of 15 m or better. The number of satellites used is shown when available. Start and Resume also respect the existing Polar, HRmax and safety checks. Guided workouts can still use the separate timer-only button without a sensor.
+4. Distance includes active warm-up, work, recoveries and cool-down. The first point after Start or Resume sets a new origin. Pauses never add a connecting line. If GPS is weak or missing for five seconds, distance freezes until usable fixes return. The heart-rate coach continues unless its own safety checks pause it. Gaps are marked as partial distance. Backgrounding pauses the workout and releases GPS. Keep the screen open.
+5. Free monitoring can be saved with **Pause → Finish and save**. Completed Polar reports keep only aggregate `distanceMeters` and `distancePartial` in history, backup and JSON export. Timer-only sessions show distance during exercise and on completion without creating a heart-rate report. No route, coordinates or satellite identifiers are stored. No map service, network permission or background location is needed.
+
+The phone supplies GPS. Verity Sense supplies heart rate. Distances are estimates. Weak reception, corners and very slow movement can reduce accuracy. Implausible jumps and small displacements near the accuracy floor are filtered.
+
+### Outdoor device checks
+
+- With phone location disabled or approximate, check the instructions and blocked Start, then enable precise location and confirm that the first fix alone does not unlock Start.
+- Compare a measured open-air route on foot and by bike. Check stationary drift, distance after a pause with movement, loss and reacquisition of GPS, and a Polar disconnect. Confirm that returning from the background requires a fresh fix and manual resume.
+- Finish and rate a free session. Verify distance in history and exported JSON with no position fields. Verify that dismissing Coach and switching to an indoor activity release location access.
+
 ## Jump rope, rowing machine and AirBike
 
 1. In **VO₂max Coach**, choose **Jump rope**, **Rowing machine** or **AirBike**. In Romanian, open **Antrenor VO₂max** and select **Sărit coarda**, **Aparat de vâslit** or **AirBike**.
@@ -39,7 +55,7 @@ The beginner preset lasts 30 minutes. Warm up easily for 10 minutes, do 15 minut
 | On target | Hold a conversational pace. | Keep pedalling steadily. |
 | Above target | Slow down or walk. | Reduce resistance and pedal more easily. |
 
-An increase cue requires 20 consecutive seconds in Zone 1. A pause resets that counter. The cue is withheld during a cautious check-in and the last 30 seconds of work. These are coaching heuristics. The coach receives heart rate only. It cannot measure running speed or cadence, control the bike or determine how much fat you burn.
+An increase cue requires 20 consecutive seconds in Zone 1. A pause resets that counter. The cue is withheld during a cautious check-in and the last 30 seconds of work. These are coaching heuristics. The coach uses heart rate for guidance. It cannot measure cadence, control the bike or determine how much fat you burn.
 
 Adjust the optional resistance level to match the bike dial. The report stores the planned level, and the coach compares sessions with matching settings. The weekly zone time is separate from outdoor cycling and includes all phases.
 

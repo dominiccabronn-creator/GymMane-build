@@ -10,6 +10,7 @@ import '../l10n/sovereign_locale.dart';
 import '../l10n/sovereign_polar_copy.dart';
 import '../services/file_share.dart';
 import '../services/heart_zones.dart';
+import '../services/outdoor_gps.dart';
 import '../services/polar_analytics.dart';
 import '../services/polar_pulse.dart';
 import '../services/screen_awake.dart';
@@ -55,6 +56,12 @@ class _TimerOnlySession {
 }
 
 String _p(String ro, String en) => SovereignLocale.pick(ro, en);
+String _distance(int meters, bool partial) {
+  final km = (meters / 1000).toStringAsFixed(2);
+  final value = meters < 1000 ? '$meters m' : '${SovereignLocale.isRo ? km.replaceAll(".", ",") : km} km';
+  return partial ? '$value · ${_p("parțial", "partial")}' : value;
+}
+
 String get vo2CoachTitle => _p('Antrenor VO₂max', 'VO₂max Coach');
 String _sport(Sport sport) => switch (sport) {
   Sport.run => _p('Alergare', 'Running'),
@@ -121,6 +128,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   _TimerOnlySession? timerSession;
   int? maximum, ceiling;
   late final _pulse = PolarPulse(_onPulse, isCoaching: () => session != null);
+  final _gps = OutdoorGps();
   int? get bpm => _pulse.bpm;
   Sport sport = Sport.run;
   int? resistance;
@@ -231,9 +239,14 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _gps.addListener(_onGps);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_poll());
     timer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_poll()));
+  }
+
+  void _onGps() {
+    if (mounted && foreground) setState(() {});
   }
 
   @override
@@ -241,6 +254,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     foreground = state == AppLifecycleState.resumed;
     generation++;
     if (!foreground) {
+      _gps.suspend();
       _pulse.stop();
       if (running) _pause(_p('Aplicație în fundal', 'App in background'));
       if (timerSession != null && !timerSession!.paused) {
@@ -249,12 +263,14 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       }
       unawaited(_native('silenceCoach'));
     } else {
+      _gps.watch();
       unawaited(_poll());
     }
   }
 
   @override
   void dispose() {
+    _gps.dispose();
     _pulse.stop();
     timer.cancel();
     if (running || (timerSession != null && !timerSession!.paused)) _releaseScreen();
@@ -305,6 +321,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _pause(String reason, {bool manual = false}) {
+    _gps.pause();
     _releaseScreen();
     // Pausing just to finish a free recording is not an interruption.
     if (!manual || session?.monitoring != true) session?.interrupt();
@@ -445,8 +462,9 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _startTimerOnly() {
-    if (!foreground || symptoms) return;
+    if (!foreground || symptoms || !_gps.canStart) return;
     if (plan == Protocol.monitor) return;
+    _gps.startSegment();
     unawaited(ScreenAwake.keepOn(true));
     final ts = _TimerOnlySession(plan, dose, sport, resistance: indoor ? resistance : null);
     setState(() {
@@ -460,13 +478,15 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
 
   void _toggleTimerPause() {
     final ts = timerSession;
-    if (ts == null) return;
+    if (ts == null || (ts.paused && (!foreground || !_gps.canStart))) return;
     setState(() {
       ts.paused = !ts.paused;
       if (ts.paused) {
+        _gps.pause();
         _releaseScreen();
         _say(_p('Pauză', 'Paused'));
       } else {
+        _gps.startSegment();
         unawaited(ScreenAwake.keepOn(true));
         timer.cancel();
         timer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_poll()));
@@ -477,6 +497,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _stopTimerOnly() {
+    _gps.stop();
     _releaseScreen();
     unawaited(_native('silenceCoach'));
     setState(() => timerSession = null);
@@ -527,9 +548,11 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       }
       if (ts.done) {
         _releaseScreen();
+        final distance = _gps.enabled ? ' · GPS ${_distance(_gps.meters, _gps.partial)}' : '';
+        _gps.stop();
         setState(() => timerSession = null);
         _say(SovereignPolarCopy.timerOnlyComplete);
-        _notice(SovereignPolarCopy.timerOnlyComplete);
+        _notice('${SovereignPolarCopy.timerOnlyComplete}$distance');
         return;
       } else if (before != ts.index) {
         _say(_stage(ts.phase.stage));
@@ -576,7 +599,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _start() {
-    if (!foreground || _warning() != null) return;
+    if (!foreground || !_gps.canStart || _warning() != null) return;
+    _gps.startSegment();
     unawaited(ScreenAwake.keepOn(true));
     final freshStart = session == null;
     final s = session ?? AerobicSession(plan, dose, maximum!, ceiling, fit.readinessFor(DateTime.now())?.restingBpm,
@@ -599,6 +623,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   }
 
   void _stop() {
+    _gps.stop();
     _releaseScreen();
     unawaited(_native('silenceCoach'));
     setState(() {
@@ -612,7 +637,9 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
   void _finish(AerobicSession s) {
     if (session != s || s.work == 0 || (!s.monitoring && !s.done)) return;
     _releaseScreen();
-    final entry = s.report(DateTime.now());
+    final entry = s.report(DateTime.now(),
+        distanceMeters: _gps.enabled ? _gps.meters : null, distancePartial: _gps.partial);
+    _gps.stop();
     setState(() {
       session = null;
       paused = false;
@@ -648,7 +675,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_p('Omite','Skip')))],
     ));
     if (!mounted || rating == null) return;
-    final rated = finished.report(entry.at, rpe: rating);
+    final rated = finished.report(entry.at, rpe: rating,
+        distanceMeters: entry.cardio?.distanceMeters, distancePartial: entry.cardio!.distancePartial);
     if (fit.rateAerobicLog(entry, rated)) setState(() => latest = rated);
   }
 
@@ -657,6 +685,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     final monitor = entry.name == Protocol.monitor.name;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${_sport(c.sport)} · ${_name(Protocol.values.byName(entry.name))} · ${_time(entry.seconds)}'),
+      if (c.distanceMeters != null)
+        Text('${_p("Distanță GPS", "GPS distance")} · ${_distance(c.distanceMeters!, c.distancePartial)}'),
       Text('${_p('Puls în efort · mediu / maxim', 'Work HR · average / peak')}  ${c.average} / ${c.peak} bpm'),
       if (monitor)
         Text('${_p("Timp în Z2", "Time in Z2")} · ${_time(c.inTarget)}')
@@ -705,6 +735,61 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
     ]);
   }
 
+  String get _gpsLabel => switch (_gps.state) {
+    GpsState.searching => _p('Se caută sateliții GPS…', 'Searching for GPS satellites…'),
+    GpsState.ready => _p('GPS pregătit', 'GPS ready'),
+    GpsState.weak => _p('Semnal GPS slab', 'Weak GPS signal'),
+    GpsState.lost => _p('Semnal GPS pierdut', 'GPS signal lost'),
+    GpsState.permission => _p('Este necesară localizarea precisă', 'Precise location required'),
+    GpsState.disabled => _p('Localizarea telefonului este oprită', 'Phone location is off'),
+    GpsState.unavailable => _p('GPS indisponibil', 'GPS unavailable'),
+  };
+
+  Widget _gpsStatus({bool live = false}) {
+    final gc = sovereignColors(context);
+    final ready = _gps.ready;
+    final tone = ready ? gc.sage : gc.warn;
+    final permission = _gps.state == GpsState.permission;
+    final settings = permission || _gps.state == GpsState.disabled;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: tone.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(14)),
+      child: Column(children: [
+        if (live) ...[
+          Text(_p('Distanță GPS', 'GPS distance'), style: TextStyle(color: gc.textSecondary)),
+          Text(_distance(_gps.meters, false), style: sovereignNumStyle(34, color: gc.text)),
+        ],
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(ready ? Icons.gps_fixed : Icons.gps_not_fixed, color: tone, size: 20),
+          const SizedBox(width: 8),
+          Flexible(child: Semantics(liveRegion: true, child: Text(_gpsLabel,
+              style: TextStyle(color: tone, fontWeight: FontWeight.w800)))),
+        ]),
+        if (ready)
+          Text([
+            '±${_gps.accuracy} m',
+            if (_gps.satellites != null) '${_gps.satellites} ${_p("sateliți utilizați", "satellites used")}',
+          ].join(' · ')),
+        if (live && _gps.partial)
+          Text(_p('Distanță parțială. Se numără doar segmentele cu semnal bun.',
+              'Partial distance. Only segments with a good signal count.'), textAlign: TextAlign.center),
+        if (!ready && !settings && _gps.state != GpsState.unavailable)
+          Text(_p('Ieși sub cer liber și așteaptă o precizie de 15 m sau mai bună.',
+              'Move into open sky and wait for accuracy of 15 m or better.'), textAlign: TextAlign.center),
+        if (settings || !ready)
+          Wrap(alignment: WrapAlignment.center, children: [
+            if (permission)
+              OutlinedButton(onPressed: _gps.requestPermission, child: Text(_p('Permite localizarea', 'Allow location'))),
+            if (settings)
+              TextButton(onPressed: _gps.settings, child: Text(_p('Deschide setările', 'Open settings')))
+            else
+              TextButton(onPressed: _gps.watch, child: Text(_p('Reîncearcă GPS', 'Retry GPS'))),
+          ]),
+      ]),
+    );
+  }
+
   Widget _setup() {
     return _card([
       _title(_p('Activitate', 'Activity')),
@@ -712,6 +797,11 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
         for (final mode in Sport.values) ChoiceChip(label: Text(_sport(mode)), selected: sport == mode,
             onSelected: (selected) {
               if (!selected) return;
+              if (sport != mode) {
+                final keepGps = _gps.enabled && mode.outdoor;
+                _gps.stop();
+                if (keepGps || mode == Sport.bike) _gps.enable(mode);
+              }
               setState(() {
                 sport = mode;
                 manualDose = null;
@@ -725,6 +815,26 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
               });
             }),
       ]),
+      if (sport.outdoor) ...[
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(_p('Exterior · GPS', 'Outdoors · GPS')),
+          subtitle: Text(_gps.enabled
+              ? _p('Se salvează distanța, fără traseu. Ține telefonul la tine.',
+                  'Only distance is saved. Carry your phone with you.')
+              : _p('Activează pentru distanță în aer liber. Lasă oprit pentru interior.',
+                  'Enable to measure distance outside. Leave off indoors.')),
+          value: _gps.enabled,
+          onChanged: (enabled) {
+            if (enabled) {
+              _gps.enable(sport);
+            } else {
+              setState(_gps.stop);
+            }
+          },
+        ),
+        if (_gps.enabled) _gpsStatus(),
+      ],
       if (indoor) ...[
         Text(_p('Reglează manual rezistența. Treapta se salvează în raport.',
             'Adjust resistance manually. The planned level is saved in your report.')),
@@ -867,6 +977,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
                   style: sovereignNumStyle(monitor ? 18 : 24, color: gc.text)),
           ]),
         ])),
+        if (_gps.enabled) _gpsStatus(live: true),
         if (inWork) ...[
           _meter(s, pulse),
           const SizedBox(height: 6),
@@ -989,6 +1100,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
               _time(ts.remaining),
               style: sovereignNumStyle(76, weight: FontWeight.w900, color: gc.text),
             ),
+            if (_gps.enabled) _gpsStatus(live: true),
             const SizedBox(height: 12),
             LinearProgressIndicator(
               value: ts.elapsed / ts.phase.seconds,
@@ -1247,7 +1359,7 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 56),
                         disabledForegroundColor: sovereignColors(context).textSecondary),
                     onPressed: running ? () => setState(() => _pause(_p('Pauză', 'Paused'), manual: true))
-                        : warning == null ? _start : null,
+                        : warning == null && _gps.canStart ? _start : null,
                     icon: Icon(running ? Icons.pause_rounded : Icons.play_arrow_rounded),
                     label: Text(running ? _p('Pauză', 'Pause') : _p('Reia', 'Resume'),
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -1255,8 +1367,8 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
                 ])
               : FilledButton.icon(
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-                  onPressed: _toggleTimerPause,
-                  icon: Icon(ts!.paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                  onPressed: !ts!.paused || _gps.canStart ? _toggleTimerPause : null,
+                  icon: Icon(ts.paused ? Icons.play_arrow_rounded : Icons.pause_rounded),
                   label: Text(ts.paused ? _p('Reia', 'Resume') : _p('Pauză', 'Pause'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),
@@ -1288,10 +1400,14 @@ class _Vo2State extends State<Vo2Screen> with WidgetsBindingObserver {
             _setup(),
             SwitchListTile(title: Text(_p('Voce offline', 'Offline voice')), value: voice, onChanged: preparing ? null : _toggle),
             if (diag != null) _blockerCard(diag),
-            FilledButton(onPressed: warning == null ? _start : null, child: Text(_p('Începe', 'Start'))),
+            if (_gps.enabled)
+              Center(child: Text(_gps.ready ? _gpsLabel : _p(
+                  'Începe după confirmarea GPS. Verifică semnalul la Activitate.',
+                  'Wait for GPS before starting. Check the signal under Activity.'))),
+            FilledButton(onPressed: warning == null && _gps.canStart ? _start : null, child: Text(_p('Începe', 'Start'))),
             if (canStartTimerOnly)
               OutlinedButton.icon(
-                onPressed: _startTimerOnly,
+                onPressed: _gps.canStart ? _startTimerOnly : null,
                 icon: const Icon(Icons.timer_outlined),
                 label: Text(SovereignPolarCopy.startTimerOnly),
               ),

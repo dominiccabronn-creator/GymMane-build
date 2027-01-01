@@ -63,16 +63,27 @@ double? rockport({required int age, required double kg, required String sex,
 
 enum Sport { run, bike, indoorBike, jumpRope, rowing, airBike }
 
+extension OutdoorSport on Sport {
+  bool get outdoor => this == Sport.run || this == Sport.bike;
+}
+
 class CardioReport {
   const CardioReport(this.sport, this.maxHr, this.resting, this.ceiling,
       this.work, this.inTarget, this.above, this.average, this.peak,
-      this.recovery, this.extension, this.interrupted, this.rpe, {this.resistance});
+      this.recovery, this.extension, this.interrupted, this.rpe,
+      {this.resistance, this.distanceMeters, this.distancePartial = false});
   final Sport sport;
   final int maxHr, work, inTarget, above, average, peak, recovery, extension;
   final int? resting, ceiling, rpe, resistance;
   final bool interrupted;
+  final int? distanceMeters;
+  final bool distancePartial;
 
   Map<String, Object?> json() => {
+    if (sport.outdoor && distanceMeters != null) ...{
+      'distanceMeters': distanceMeters,
+      'distancePartial': distancePartial,
+    },
     if (resistance != null) 'resistanceLevel': resistance,
     'sport': sport.name, 'hrMax': maxHr, 'restingBpm': resting, 'ceiling': ceiling,
     'workSec': work, 'targetSec': inTarget, 'aboveSec': above, 'workAvgBpm': average,
@@ -96,9 +107,12 @@ class CardioReport {
         data['workSec'] + data['recoverySec'] + (monitor ? 0 : 900) != seconds) {
       return null;
     }
+    final hasDistance = sport.outdoor && valid('distanceMeters', 0, 300000);
     return CardioReport(sport, data['hrMax'], data['restingBpm'], data['ceiling'],
         data['workSec'], data['targetSec'], data['aboveSec'], data['workAvgBpm'],
         data['workPeakBpm'], data['recoverySec'], data['extraSec'], data['interrupted'], data['rpe'],
+        distanceMeters: hasDistance ? data['distanceMeters'] as int : null,
+        distancePartial: hasDistance && data['distancePartial'] == true,
         resistance: sport == Sport.indoorBike && valid('resistanceLevel', 1, 100)
             ? data['resistanceLevel'] as int : null);
   }
@@ -288,9 +302,12 @@ class AerobicSession {
     elapsed = extra = 0;
   }
 
-  AerobicLog report(DateTime now, {int? rpe}) => AerobicLog(now, plan.name, List.of(zones),
+  AerobicLog report(DateTime now, {int? rpe, int? distanceMeters, bool distancePartial = false}) =>
+      AerobicLog(now, plan.name, List.of(zones),
       cardio: sport == null || work == 0 ? null : CardioReport(sport!, maxHr, resting, ceiling,
           work, target, above, averageBpm!, peak, recovery, extension, interrupted, rpe,
+          distanceMeters: sport!.outdoor ? distanceMeters : null,
+          distancePartial: sport!.outdoor && distanceMeters != null && distancePartial,
           resistance: sport == Sport.indoorBike ? resistance : null),
       first: first, second: second, rounds: phases.where((p) => p.stage == Stage.work).length);
 }
